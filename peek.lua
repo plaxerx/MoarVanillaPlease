@@ -162,6 +162,63 @@ local function sim_shop_card(tag_q)
     }
 end
 
+-- Steamodded's weighted shop (weights.lua SMODS.create_shop_card), used once any mod enables object_weights
+local function sim_weighted_card(tag_q)
+    local ante = G.GAME.round_resets.ante
+    local t = { type = SMODS.poll_object_type({ seed = 'cdt' .. ante }) }
+    t.key = SMODS.poll_object({ type = t.type, append = 'sho', guaranteed = t.type == 'Enhanced' })
+    if t.key == 'INTERNAL_PLAYING_CARD' then t.key = nil; t.set = 'Base' end
+    local flags = SMODS.calculate_context({ create_shop_card = true, set = t.type, key = t.key, cardarea = G.shop_jokers })
+    t = SMODS.merge_defaults(flags and flags.shop_create_flags or {}, t)
+
+    local center = t.key and G.P_CENTERS[t.key]
+    if not center and t.set ~= 'Base' then return { set = t.type or '?', key = nil } end
+    local set = center and center.set ~= 'Default' and center.set or t.set or t.type
+    local key = center and center.key or 'c_base'
+
+    -- Base cards take SMODS.create_card's suit and rank; Enhanced ones take create_card's front.
+    local front
+    if set == 'Base' then
+        local suit = pseudorandom_element(SMODS.Suits, pseudoseed('sccsuit' .. ante)).card_key
+        local rank = pseudorandom_element(SMODS.Ranks, pseudoseed('sccrank' .. ante)).card_key
+        front = G.P_CARDS[suit .. '_' .. rank]
+    elseif set == 'Enhanced' then
+        front = pseudorandom_element(G.P_CARDS, pseudoseed('front' .. ante))
+    end
+
+    local edition, eternal, perishable, rental, free
+    if set == 'Joker' then
+        local mods, st = G.GAME.modifiers, SMODS.Stickers
+        eternal = mods.all_eternal and center.eternal_compat or nil
+        local ep = pseudorandom('etperpoll' .. ante)
+        if mods.enable_eternals_in_shop and ep > 0.7 and not st.eternal.should_apply then
+            eternal = center.eternal_compat or eternal
+        elseif mods.enable_perishables_in_shop and ep > 0.4 and ep <= 0.7 and not st.perishable.should_apply then
+            perishable = center.perishable_compat and not eternal or nil
+        end
+        if mods.enable_rentals_in_shop and pseudorandom('ssjr' .. ante) > 0.7 and not st.rental.should_apply then
+            rental = true
+        end
+        edition = t.edition or (not t.no_edition and poll_edition('edi' .. ante)) or nil
+        if not edition and tag_q[1] then
+            edition, free = table.remove(tag_q, 1), true
+        end
+    end
+
+    if (set == 'Base' or set == 'Enhanced') and G.GAME.used_vouchers['v_illusion']
+        and pseudorandom(pseudoseed('illusion')) > 0.8 then
+        edition = poll_edition('illusion', nil, true, true)
+    end
+
+    return {
+        set = set,
+        key = key,
+        front = front and front.value and { value = front.value, suit = front.suit } or nil,
+        edition = edition_name(edition),
+        eternal = eternal, perishable = perishable, rental = rental, free = free,
+    }
+end
+
 --============================================================
 -- Prediction engine
 --============================================================
@@ -187,6 +244,7 @@ function MVP.predict_shop()
     local shelf = {}
     for _, c in ipairs(G.shop_jokers.cards) do shelf[#shelf + 1] = c.config.center.key end
 
+    local sim = SMODS.optional_features and SMODS.optional_features.object_weights and sim_weighted_card or sim_shop_card
     local out = {}
     local ok, err = pcall(function()
         local cumulative = 0
@@ -199,7 +257,7 @@ function MVP.predict_shop()
             shelf = {}
             local cards = {}
             for _ = 1, joker_max do
-                local c = sim_shop_card(tag_q)
+                local c = sim(tag_q)
                 cards[#cards + 1] = c
                 if c.key then used[c.key] = true; shelf[#shelf + 1] = c.key end
             end

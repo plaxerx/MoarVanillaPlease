@@ -62,6 +62,13 @@ return {
         },
         Sleeve = {
             -- Pinochle
+            sleeve_mvp_prismatic_locked = {
+                name = "Locked",
+                text = {
+                    "Unlock every other",
+                    "{C:attention}vanilla sleeve{}",
+                },
+            },
             sleeve_mvp_prismatic_alt = {
                 name = "Prismatic Sleeve",
                 text = {

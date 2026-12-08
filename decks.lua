@@ -73,10 +73,24 @@ end
 -- PRISMATIC DECK - Every vanilla deck's upside.
 --============================================================
 
+-- The fifteen vanilla decks, by the key their CardSleeves sleeve shares.
+local VANILLA_KINDS = {
+    'red', 'blue', 'yellow', 'green', 'black', 'magic', 'nebula', 'ghost',
+    'abandoned', 'checkered', 'zodiac', 'painted', 'anaglyph', 'plasma', 'erratic',
+}
+
+local function all_unlocked(prefix)
+    for _, kind in ipairs(VANILLA_KINDS) do
+        local c = G.P_CENTERS[prefix .. kind]
+        if not (c and c.unlocked) then return false end
+    end
+    return true
+end
+
 SMODS.Back{
     key = 'prismatic',
     atlas = 'mvp_decks', pos = { x = 0, y = 0 },
-    unlocked = true, discovered = true,
+    unlocked = false,
     config = {},
     loc_txt = {
         name = 'Prismatic Deck',
@@ -86,7 +100,12 @@ SMODS.Back{
             '{C:red}No Joker stickers{} can appear',
             '{C:red}Achievements are disabled{}',
         },
+        unlock = {
+            'Unlock every other',
+            '{C:attention}vanilla deck{}',
+        },
     },
+    check_for_unlock = function(self) return all_unlocked('b_') end,
     apply = function(self)
         local sp = G.GAME.starting_params
 
@@ -187,8 +206,10 @@ CardSleeves.Sleeve{
     key = 'prismatic',
     name = 'Prismatic Sleeve',
     atlas = 'mvp_sleeves', pos = { x = 0, y = 0 },
-    unlocked = true, discovered = true,
+    unlocked = false,
     config = {},
+    check_for_unlock = function(self) return all_unlocked('sleeve_casl_') end,
+    locked_loc_vars = function(self) return { key = 'sleeve_mvp_prismatic_locked' } end,
 
     loc_vars = function(self)
         if self.get_current_deck_key() == 'b_mvp_prismatic' then
@@ -282,3 +303,39 @@ CardSleeves.Sleeve{
         end
     end,
 }
+
+--============================================================
+-- PRISMATIC SLEEVE UNLOCK (requires CardSleeves)
+--============================================================
+-- CardSleeves checks sleeve unlocks only at launch, and the game's unlock record doesn't keep
+-- sleeves, so the condition is re-checked live and on each profile switch.
+local ref = check_for_unlock
+function check_for_unlock(args)
+    local ret = ref(args)
+    local sleeve = G.P_CENTERS.sleeve_mvp_prismatic
+    if sleeve and sleeve.unlocked == false and sleeve:check_for_unlock(args) then
+        unlock_card(sleeve)
+    end
+    return ret
+end
+
+local ref = Game.load_profile
+function Game:load_profile(...)
+    local ret = ref(self, ...)
+    local sleeve = G.P_CENTERS.sleeve_mvp_prismatic
+    if sleeve then sleeve.unlocked = sleeve:check_for_unlock() and true or false end
+    return ret
+end
+
+--============================================================
+-- HOLD R KEEPS THE SLEEVE (requires CardSleeves)
+--============================================================
+-- Holding R restarts with no sleeve in the run args, so CardSleeves falls back to
+-- G.viewed_sleeve, which the New Run screen never sets. Only holding R sets G.forced_stake.
+local ref = G.FUNCS.start_setup_run
+G.FUNCS.start_setup_run = function(e)
+    if G.forced_stake and G.STAGE == G.STAGES.RUN and G.GAME and G.GAME.selected_sleeve then
+        G.viewed_sleeve = G.GAME.selected_sleeve
+    end
+    return ref(e)
+end
