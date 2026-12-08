@@ -1,12 +1,4 @@
--- Moar Themes Please - the Themes menu.
---
---   Settings > Video > Themes opens it. Left: the palette as a grid of live swatches - the
---   nineteen Basic colors by default, every group one at a time in Advanced mode. Right: the
---   selected color, with RGBA sliders and hex copy / paste. Bottom: the theme itself - name,
---   save, load, share code, reset.
---
--- The menu's own buttons and text are drawn in Standard colors, never the live ones: a theme
--- that makes text unreadable must not also make the Reset button unreadable.
+-- Moar Themes Please - the Themes menu
 
 local COLS, ROWS = 4, 5
 local PER_PAGE = COLS * ROWS
@@ -17,8 +9,6 @@ MTP.edit = MTP.edit or { r = 0, g = 0, b = 0, a = 255, hex = '' }
 --============================================================
 -- Standard colors for the menu chrome
 --============================================================
--- A fresh copy each call: some widgets ease or recolor the table they are handed, and the
--- snapshot must stay the Standard value.
 local function std(key)
     local e = MTP.entries[key]
     local d = e and e.default or G.C.WHITE
@@ -26,8 +16,6 @@ local function std(key)
 end
 
 local function text_on(c)
-    -- Perceived brightness decides light or dark lettering, so a label stays legible on
-    -- whatever the swatch is currently painted.
     local lum = 0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3]
     if (c[4] or 1) < 0.5 then lum = 1 - lum * 0.5 end
     return lum > 0.6 and std('UI.TEXT_DARK') or std('UI.TEXT_LIGHT')
@@ -59,7 +47,6 @@ local function current_group()
     return gs[MTP.view.group]
 end
 
--- The selection, provided it is on show; switching modes can hide it.
 local function selected()
     local g = current_group()
     if not g then return nil end
@@ -69,13 +56,11 @@ local function selected()
     return g.entries[1]
 end
 
--- Basic mode names colors by what they paint rather than by their vanilla name.
 local function name_of(e)
     local g = current_group()
     return (g and g.labels and g.labels[e.key]) or e.label
 end
 
--- Loads the slider state from the color itself.
 local function load_edit(e)
     local t = e.t
     MTP.edit.r = math.floor(t[1] * 255 + 0.5)
@@ -106,7 +91,6 @@ local function grid(g)
     MTP.view.page = math.max(1, math.min(MTP.view.page, pages))
     local first = (MTP.view.page - 1) * PER_PAGE
     local sel = selected()
-
     local rows = {}
     for r = 0, ROWS - 1 do
         local cols = {}
@@ -128,8 +112,6 @@ local function grid(g)
 
     local header
     if advanced() then
-        -- create_option_cycle returns an R (UI_definitions.lua:2322); it needs a C of its own
-        -- to sit beside the button.
         header = { n = G.UIT.R, config = { align = 'cm' }, nodes = {
             { n = G.UIT.C, config = { align = 'cm' }, nodes = {
                 create_option_cycle({ options = labels, current_option = MTP.view.group, opt_callback = 'mtp_group',
@@ -185,8 +167,6 @@ local function editor(e)
         { n = G.UIT.R, config = { align = 'cm' }, nodes = {
             label(sub, 0.25, std('UI.TEXT_INACTIVE')),
         }},
-        -- The live color against both page tones, so a transparent or near-black value is
-        -- judged against what it will actually sit on.
         { n = G.UIT.R, config = { align = 'cm', padding = 0.08 }, nodes = {
             { n = G.UIT.C, config = { align = 'cm', padding = 0.12, r = 0.1, colour = std('L_BLACK') }, nodes = {
                 { n = G.UIT.C, config = { minw = 1.9, minh = 1.1, r = 0.1, colour = e.t, emboss = 0.05 } },
@@ -280,13 +260,10 @@ function G.UIDEF.mtp_themes()
     })
 end
 
--- A hooked name field would outlive its node and take the next keypress.
 local function release_text()
     if G.CONTROLLER then G.CONTROLLER.text_input_hook = nil end
 end
 
--- Every change that alters the layout rebuilds the page in place. Slider drags do not: the
--- sync func writes them through without a rebuild.
 function MTP.reopen()
     release_text()
     G.FUNCS.exit_overlay_menu()
@@ -311,10 +288,8 @@ end
 
 G.FUNCS.mtp_open = function() open('settings') end
 
--- From the SMODS mod menu there is no Settings page to return to; Back simply closes.
 G.FUNCS.mtp_open_from_mods = function() open('mods') end
 
--- Runs every frame while the editor is open: pushes slider values into the color.
 G.FUNCS.mtp_sync = function(e)
     local sel = MTP.view.key and MTP.entries[MTP.view.key]
     if not sel or MTP.edit.key ~= sel.key then return end
@@ -437,7 +412,6 @@ G.FUNCS.mtp_folder = function()
     MTP.open_folder()
 end
 
--- Back returns to whichever menu opened the page, on the tab that holds the Themes button.
 G.FUNCS.mtp_back = function()
     release_text()
     if MTP.dirty then MTP.persist() end
@@ -454,8 +428,6 @@ end
 --============================================================
 -- Vanilla seams
 --============================================================
--- The tab the Themes button lives on. Video is hidden on platforms without window settings
--- (create_UIBox_settings checks G.F_VIDEO_SETTINGS), so Graphics hosts it there instead.
 function MTP.host_tab()
     return G.F_VIDEO_SETTINGS and 'Video' or 'Graphics'
 end
@@ -471,8 +443,6 @@ function G.UIDEF.settings_tab(tab, ...)
     return t
 end
 
--- The profile and language buttons are painted from their own palette entry instead of a mix
--- made once when the menu is built, so a theme reaches them and keeps reaching them live.
 local MENU_BUTTONS = { profile_select = 'MENU_BUTTON', language_selection = 'LANG_BUTTON' }
 
 local function repaint_menu_buttons(node)
@@ -496,10 +466,6 @@ function create_UIBox_profile_button(...)
     return t
 end
 
--- Every button a mod builds takes the theme's Mod Buttons color, when the theme sets one. A
--- mod's code runs from a chunk SMODS names '=[SMODS <id> "<file>"]' (preflight/loader.lua:886,
--- SMODS core is id _), which is how its UIBox_button calls are told from vanilla's. The Mods
--- button itself is patched into vanilla's menu, so it is caught by id.
 local function modded_caller()
     local info = debug.getinfo(3, 'S')
     return info ~= nil and type(info.source) == 'string' and info.source:sub(1, 8) == '=[SMODS '
@@ -514,7 +480,6 @@ function UIBox_button(args, ...)
     return UIBox_button_ref(args, ...)
 end
 
--- Reopening Settings lands on its first tab; this selects the host tab instead, once.
 local create_tabs_ref = create_tabs
 function create_tabs(args, ...)
     local want = MTP.return_tab
@@ -531,7 +496,6 @@ function create_tabs(args, ...)
     return create_tabs_ref(args, ...)
 end
 
--- Esc leaves the menu without passing Back; the theme is saved either way.
 local exit_overlay_ref = G.FUNCS.exit_overlay_menu
 G.FUNCS.exit_overlay_menu = function(...)
     if MTP.dirty then
@@ -541,8 +505,6 @@ G.FUNCS.exit_overlay_menu = function(...)
     return exit_overlay_ref(...)
 end
 
--- Vanilla maps a typed 0 to the letter o (button_callbacks.lua:1004, a seed-entry rule). The
--- theme name is not a seed, so its 0 is inserted as a 0.
 local text_input_key_ref = G.FUNCS.text_input_key
 G.FUNCS.text_input_key = function(args)
     local hook = G.CONTROLLER and G.CONTROLLER.text_input_hook

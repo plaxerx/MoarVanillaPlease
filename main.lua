@@ -1,13 +1,8 @@
--- Moar Vanilla Please - entry point. Registers the shared atlas and helpers, then loads
--- each content file.
---
--- Prefix `mvp`, distinct from Endless Engines' `eeng`: the two mods are designed to run
--- side by side, so nothing here may re-declare content that lives over there.
+-- Moar Vanilla Please - entry point
 
 --============================================================
 -- Atlas
 --============================================================
--- Holds the Prismatic deck back, the mod's only deck skin.
 SMODS.Atlas{
     key = 'mvp_decks',
     path = 'mvp_decks.png',
@@ -20,17 +15,11 @@ SMODS.Atlas{
 --============================================================
 MVP = MVP or {}
 
--- True for a plain Lua number OR a Talisman big number (a table: {sign=, array=, scale=}).
--- Must be tested before any type(v)=='table' branch, or a big number is walked into as if
--- its internal fields were data.
 function MVP.isnum(v)
     if is_number then return is_number(v) end
     return type(v) == 'number'
 end
 
--- Collapse a value (plain or Talisman big) to a plain Lua number, or nil if it isn't one.
--- Lua 5.1 raises "attempt to compare table with number" on a big-vs-plain comparison, so
--- arithmetic on a game value goes through here.
 function MVP.plain(v)
     if type(v) == 'number' then return v end
     if to_number then
@@ -40,19 +29,6 @@ function MVP.plain(v)
     return nil
 end
 
--- True when the run in progress started on `back_key`.
---
--- Reads the deck the run actually began with. CardSleeves' get_current_deck_key() is a MENU
--- query - it consults collection and hover state - so it is right inside loc_vars and wrong
--- inside apply. It is kept only as a fallback for the deck-select screen, before G.GAME
--- carries a deck. Sleeves apply from Back:apply_to_run (CardSleeves.lua:1971), which runs
--- after G.GAME.selected_back is assigned, so the primary path is always available there.
---
--- G.GAME.selected_back_key is NOT a key string despite the name: game.lua assigns it the
--- return of get_deck_from_name(), which hands back the CENTER TABLE (common_events.lua:2245
--- `if v.name == _name then return v end`). Comparing it directly to a string is always
--- false, which silently disabled the deck+sleeve combo. Both forms are handled here in case
--- a build or another mod stores the string instead.
 function MVP.on_deck(back_key)
     local g = G.GAME
     if not g then return false end
@@ -85,9 +61,6 @@ assert(SMODS.load_file('peek.lua'))()
 --============================================================
 -- Whole mods
 --============================================================
--- Moar Themes, Moar Stats and Steady Frames run unchanged from their subfolders. Each sets
--- SMODS.current_mod.config_tab for its standalone menu; those become the bundle's extra
--- tabs, and the Peek Store tab below stays the bundle's main one.
 assert(SMODS.load_file('themes/main.lua'))()
 local themes_tab = SMODS.current_mod.config_tab
 assert(SMODS.load_file('stats/main.lua'))()
@@ -104,11 +77,7 @@ end
 --============================================================
 -- Config tab (SMODS mod menu)
 --============================================================
--- SMODS loads config.lua as defaults, overlays the saved config, and saves on menu exit.
--- MVP.CFG mirrors the live config so the rest of the code reads one place.
 MVP.mod = SMODS.current_mod
--- Fallback in case a SMODS build hasn't populated the config yet, so peek.lua never
--- indexes nil.
 MVP.CFG = SMODS.current_mod.config or { peek_mode = 1, peek_depth = 5 }
 SMODS.current_mod.config = MVP.CFG
 
@@ -147,8 +116,6 @@ SMODS.current_mod.config_tab = function()
     }}
 end
 
--- create_option_cycle does not auto-write ref_table[ref_value]; it calls the callback with
--- the new option index in `to_key`, so the callbacks write the config themselves.
 G.FUNCS.mvp_config_saved = function(e)
     MVP.CFG.peek_mode = (e and e.to_key) or MVP.CFG.peek_mode
     if SMODS.save_mod_config then SMODS.save_mod_config(MVP.mod) end

@@ -1,10 +1,4 @@
--- Moar Themes Please - the stock themes that ship with the mod.
---
--- Each is the theme-file text a player would write, plus an optional `tint` laid over EVERY
--- registered color first: 'gray' maps a color to its luminance, { hue, sat } swaps its hue and
--- saturation and keeps its lightness. The tint is what reaches boss blinds, hand levels and
--- modded colors no hand-written list could name; the text then sets the colors that carry
--- the look. Stock names are reserved: a player cannot save over one.
+-- Moar Themes Please - the stock themes that ship with the mod
 
 --============================================================
 -- Tints
@@ -568,8 +562,6 @@ function MTP.stock(name)
     return type(name) == 'string' and MTP.STOCK[name:lower()] or nil
 end
 
--- The stock theme as overrides against what this install has registered right now, so its
--- tint reaches modded colors too.
 function MTP.stock_overrides(theme)
     local out = {}
     if theme.tint then

@@ -42,8 +42,6 @@ return {
             ch_c_mvp_baby_jokers    = { "No {C:attention}XMult{}, retriggers, copying or destruction" },
             ch_c_mvp_baby_bosses    = { "Boss Blinds have no ability. Blinds cannot be skipped" },
             ch_c_mvp_baby_scaling   = { "Blind sizes are about {C:attention}25%{} of normal" },
-            -- Pinochle
-            -- localize{type='text'} returns after the FIRST line, so one entry per rule row
             ch_c_mvp_sandbox       = { "Training for Ante 39 goals" },
             ch_c_mvp_ensign        = { "{C:attention}Chips/Mult{} operator becomes {C:chips,s:1.5}+{}" },
             ch_c_mvp_commander     = { "{C:attention}Chips/Mult{} operator becomes {C:dark_edition}^{}" },
@@ -53,8 +51,6 @@ return {
     },
     descriptions = {
         Blind = {
-            -- MoarChallengesPlease
-            -- The Wall at Baby's First Balatro's normal Boss size (challenges.lua, 51).
             bl_mvp_baby_wall = {
                 name = "The Wall",
                 text = { "No ability" },

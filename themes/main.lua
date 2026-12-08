@@ -1,7 +1,4 @@
--- Moar Themes Please - entry point. The palette, theme storage, then the menu.
---
--- Prefix `mtp`. Every color change is a write into the game's own G.C tables, so the mod
--- never touches a run: a seeded run plays identically with any theme.
+-- Moar Themes Please - entry point
 
 MTP = MTP or {}
 MTP.current = MTP.current or {}
@@ -17,7 +14,6 @@ assert(SMODS.load_file('themes/ui.lua'))()
 --============================================================
 MTP.mod = SMODS.current_mod
 
--- Must agree with config.lua. Fills keys a config saved by an earlier version lacks.
 local DEFAULTS = { active = '', advanced = false }
 
 MTP.CFG = SMODS.current_mod.config or {}
@@ -29,14 +25,10 @@ SMODS.current_mod.config = MTP.CFG
 --============================================================
 -- Boot
 --============================================================
--- The saved theme goes on once every mod has injected, so modded colors are found and
--- snapshotted at their Standard value first. Game:splash_screen is the first thing start_up
--- runs after initSteamodded (game.lua:212-217), and the splash itself is drawn in G.C.BLUE.
 function MTP.boot()
     if MTP.booted then return end
     MTP.booted = true
     local overrides, name = MTP.decode(MTP.CFG.active)
-    -- An unedited stock theme is re-read from the shipped version, so a mod update reaches it.
     local stock = MTP.stock(name)
     MTP.current = (not stock and overrides) or {}
     MTP.scan()

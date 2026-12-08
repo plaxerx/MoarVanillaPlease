@@ -1,12 +1,4 @@
--- Moar Stats Please - the stat registry.
---
--- ONE source of truth. Every counter the mod tracks is declared here with its label and
--- display format; the trackers write these keys, the store sums them, and the UI walks this
--- table to draw itself. Adding a stat means adding a row here and one MSP.inc call.
---
--- fmt: int (default) | money | score | pct | x | avg | time
--- A `derive` entry is not stored - it is computed from the stored counters at draw time, so
--- rates and averages never go stale and never need a migration.
+-- Moar Stats Please - the stat registry
 
 MSP.CATS = {
     { id = 'hands',   label = 'Hands' },
@@ -157,7 +149,6 @@ stat('meta', 'win_rate',       'Win rate',       'pct',
 
 MSP.STATS = S
 
--- Fast key -> entry lookup, and the per-category ordered lists the UI draws from.
 MSP.STAT_BY_KEY = {}
 MSP.STATS_BY_CAT = {}
 for _, e in ipairs(S) do
@@ -170,8 +161,6 @@ end
 --============================================================
 -- Records
 --============================================================
--- Career highs. `mag` marks the ones held as magnitudes (MSP.mag) rather than plain numbers,
--- because a score can outgrow a double.
 MSP.RECORDS = {
     { key = 'best_hand',     label = 'Best hand',            fmt = 'score', mag = true },
     { key = 'best_chips',    label = 'Most chips',           fmt = 'score', mag = true },
@@ -192,18 +181,12 @@ MSP.RECORDS = {
 --============================================================
 -- Card breakdown groups
 --============================================================
--- Nested tallies keyed by suit / rank / enhancement etc. Kept out of the flat counter list
--- because their keys come from the game, not from us: a modded suit or enhancement lands
--- here on its own without a schema edit.
 MSP.GROUPS = {
     { id = 'suits',        label = 'Cards played by suit' },
     { id = 'ranks',        label = 'Cards played by rank' },
     { id = 'enhancements', label = 'Enhancements played' },
     { id = 'editions',     label = 'Editions played' },
     { id = 'seals',        label = 'Seals played' },
-    -- 'hands' is deliberately absent: poker hands get their own table, drawn from the full
-    -- roster so hands you have never landed still show, which a sorted-by-count group cannot
-    -- do.
     { id = 'jokers',       label = 'Jokers' },
     { id = 'joker_scale',  label = 'Joker scaling (best reached)' },
     { id = 'consumables',  label = 'Consumables used' },

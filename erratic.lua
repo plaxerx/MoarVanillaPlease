@@ -1,19 +1,4 @@
--- Erratic Mode.
---
--- Mutations are rolled per run rather than baked into a challenge object like rules.custom,
--- so they are stored as a list of KEYS on G.GAME
---
--- Each mutation carries:
---   key       - stable id stored in G.GAME.mvp_mutations
---   name      - shown in the Mutation List and View Deck > Mutations
---   category  - 'Challenge' | 'Boon' | 'Twist'. Slot 1 is always a Challenge, slot 2 always
---               a Boon, every slot after is equal-odds among the three.
---   text      - one or two short lines
---   conflicts - mutation keys that can't co-exist with this one, made symmetric at load.
---   weight    - how often it's picked, relative to the rest of its category (default 1, 0 = never).
---   apply     - runs once at run start (pcall'd), setting starting_params / modifiers /
---               flags that the hooks below read.
---
+-- Erratic Mode
 
 MVP.MUTATIONS = {}
 MVP.MUT_BY_KEY = {}
@@ -27,12 +12,12 @@ end
 local function sp() return G.GAME.starting_params end
 local function mods() return G.GAME.modifiers end
 
-local function start_joker(key, edition) -- Queue a starting Joker for the run.
+local function start_joker(key, edition)
     G.GAME.mvp_mut_jokers = G.GAME.mvp_mut_jokers or {}
     G.GAME.mvp_mut_jokers[#G.GAME.mvp_mut_jokers + 1] = { k = key, e = edition }
 end
 
-local function start_random_joker(rarity, edition) -- Queue a random starting Joker of a rarity (0 Common, 0.8 Uncommon).
+local function start_random_joker(rarity, edition)
     G.GAME.mvp_mut_random_jokers = G.GAME.mvp_mut_random_jokers or {}
     G.GAME.mvp_mut_random_jokers[#G.GAME.mvp_mut_random_jokers + 1] = { r = rarity, e = edition }
 end
@@ -41,7 +26,6 @@ local function ban(keys)
     for _, k in ipairs(keys) do G.GAME.banned_keys[k] = true end
 end
 
--- One seeded pick per Ante, stable across reloads: the same Ante always rolls the same value.
 local function ante_pick(name, options)
     if not (G.GAME and options and #options > 0) then return nil end
     G.GAME.mvp_mut_rolls = G.GAME.mvp_mut_rolls or {}
@@ -57,7 +41,7 @@ end
 local SUITS = { 'Spades', 'Hearts', 'Clubs', 'Diamonds' }
 local RARITY_LABEL = { 'Common', 'Uncommon', 'Rare' }
 
-local function grant_voucher(key) -- Grant a Voucher's run effect at start
+local function grant_voucher(key)
     if not (G.GAME and G.P_CENTERS and G.P_CENTERS[key]) then return end
     G.GAME.used_vouchers = G.GAME.used_vouchers or {}
     G.GAME.used_vouchers[key] = true
@@ -91,7 +75,7 @@ mut{ key = 'sudden_death', name = 'Sudden Death', category = 'Challenge',
      apply = function()
          sp().hands = 1
          start_joker('j_dusk', 'negative')
-         ban({ 'v_grabber', 'v_nacho_tong', 'j_burglar' })   -- they add Hands back
+         ban({ 'v_grabber', 'v_nacho_tong', 'j_burglar' })
      end }
 
 mut{ key = 'marathon', name = 'Marathon', category = 'Challenge',
@@ -121,7 +105,7 @@ mut{ key = 'poverty', name = 'Poverty', category = 'Challenge', weight = 0.7,
          sp().dollars = 0
          mods().no_interest = true
          start_joker('j_todo_list', 'negative')
-         ban({ 'v_seed_money', 'v_money_tree', 'j_to_the_moon' })   -- interest only
+         ban({ 'v_seed_money', 'v_money_tree', 'j_to_the_moon' })
      end }
 
 mut{ key = 'reroll_creep', name = 'Reroll Creep', category = 'Challenge',
@@ -129,7 +113,6 @@ mut{ key = 'reroll_creep', name = 'Reroll Creep', category = 'Challenge',
      conflicts = { 'everything_must_go' },
      apply = function() mods().mvp_mut_reroll_creep = true end }
 
--- Everything that only cheapens or rewards rerolls is a dead pick, so it is banned.
 mut{ key = 'no_rerolls', name = 'No Rerolls', category = 'Challenge',
      text = { 'Cannot {C:green}Reroll{} in the shop' },
      conflicts = { 'reroll_creep', 'reroll_royalty', 'galloping_domino', 'overstocked' },
@@ -143,7 +126,6 @@ mut{ key = 'no_refunds', name = 'No Refunds', category = 'Challenge',
      conflicts = { 'no_commitments', 'high_roller' },
      apply = function()
          mods().mvp_mut_no_refunds = true
-         -- each pays out sell value, which is always $0 here
          ban({ 'j_egg', 'j_gift', 'j_swashbuckler', 'c_temperance', 'j_ceremonial' })
      end }
 
@@ -157,7 +139,7 @@ mut{ key = 'eternal_kingdom', name = 'Eternal Kingdom', category = 'Challenge', 
      conflicts = { 'rental_market', 'no_commitments' },
      apply = function()
          mods().all_eternal = true
-         ban({ 'j_ceremonial' })   -- can't destroy an Eternal Joker
+         ban({ 'j_ceremonial' })
      end }
 
 mut{ key = 'rental_market', name = 'Rental Market', category = 'Challenge', weight = 0.7,
@@ -170,7 +152,7 @@ mut{ key = 'rare_earth', name = 'Rare Earth', category = 'Challenge',
      conflicts = { 'no_common_sense', 'middle_child', 'equality' },
      apply = function()
          mods().mvp_mut_no_rare = true
-         ban({ 'tag_rare', 'c_wraith' })   -- they pass a rarity to create_card, skipping poll_rarity
+         ban({ 'tag_rare', 'c_wraith' })
      end }
 
 mut{ key = 'no_common_sense', name = 'No Common Sense', category = 'Challenge',
@@ -178,7 +160,7 @@ mut{ key = 'no_common_sense', name = 'No Common Sense', category = 'Challenge',
      conflicts = { 'rare_earth', 'middle_child' },
      apply = function()
          mods().mvp_mut_no_common = true
-         ban({ 'j_riff_raff', 'tag_top_up' })   -- they pass a rarity to create_card, skipping poll_rarity
+         ban({ 'j_riff_raff', 'tag_top_up' })
      end }
 
 mut{ key = 'middle_child', name = 'Middle Child Syndrome', category = 'Challenge',
@@ -186,7 +168,7 @@ mut{ key = 'middle_child', name = 'Middle Child Syndrome', category = 'Challenge
      conflicts = { 'rare_earth', 'no_common_sense' },
      apply = function()
          mods().mvp_mut_no_uncommon = true
-         ban({ 'tag_uncommon' })   -- it passes a rarity to create_card, skipping poll_rarity
+         ban({ 'tag_uncommon' })
      end }
 
 mut{ key = 'no_magic', name = 'No Magic', category = 'Challenge', weight = 0.7,
@@ -208,10 +190,10 @@ mut{ key = 'go_with_the_flow', name = 'Go with the Flow', category = 'Challenge'
          sp().discards = 0
          mods().mvp_mut_ban_discard_vouchers = true
          start_joker('j_green_joker', 'negative')
-         ban({ 'j_drunkard', 'j_merry_andy',                     -- they add Discards back
+         ban({ 'j_drunkard', 'j_merry_andy',
                'j_yorick', 'j_hit_the_road', 'j_faceless', 'j_mail', 'j_trading', 'j_castle',
-               'j_burnt', 'j_delayed_grat', 'j_banner',            -- discard triggers, or count the ones left
-               'Purple', 'c_medium' })                             -- Purple Seals trigger on discard
+               'j_burnt', 'j_delayed_grat', 'j_banner',
+               'Purple', 'c_medium' })
      end }
 
 mut{ key = 'toll_road', name = 'Toll Road', category = 'Challenge',
@@ -281,8 +263,6 @@ mut{ key = 'big_brother_watching', name = 'Big Brother Is Watching', category = 
      conflicts = { 'big_brother' },
      apply = function() mods().mvp_mut_big_boss = 3 end }
 
--- One suit dead for the run. Wild Cards count as every suit, so they are debuffed too, as
--- under vanilla's suit Bosses. A Checkered Deck has no Clubs or Diamonds to debuff.
 for _, s in ipairs({
     { 'heartless',   'Heartless',   'Hearts',   'hearts',   false, 'c_sun' },
     { 'diamondless', 'Diamondless', 'Diamonds', 'diamonds', true,  'c_star' },
@@ -299,8 +279,6 @@ for _, s in ipairs({
          no_decks = s[5] and { 'b_checkered', 'sleeve_casl_checkered' } or nil,
          apply = function()
              mods().mvp_mut_dead_suit = s[3]
-             -- Suit Jokers stay. Smeared Joker would spread the debuff to a second suit, and
-             -- the suit's own Tarot only makes more dead cards.
              ban({ 'c_lovers', 'j_smeared', s[6] })
          end }
 end
@@ -315,7 +293,7 @@ mut{ key = 'no_skipping', name = 'No Skipping', category = 'Challenge',
      conflicts = {},
      apply = function()
          mods().mvp_mut_no_skip = true
-         ban({ 'j_throwback' })   -- scales on skipped Blinds
+         ban({ 'j_throwback' })
      end }
 
 mut{ key = 'verdant_pact', name = 'Verdant Pact', category = 'Challenge', weight = 0.7,
@@ -511,8 +489,6 @@ mut{ key = 'powerhouse', name = 'Powerhouse', category = 'Boon',
      conflicts = { 'watered_down' },
      apply = function() mods().mvp_mut_joker_scale = 1.25 end }
 
--- Doubles the game's probabilities the way Oops! All 6s does. The mutations' own odds
--- (Fragile Deck, Wheel of Misfortune, Big Brother Is Watching, Fabled Shop) are fixed.
 mut{ key = 'favorable_odds', name = 'Favorable Odds', category = 'Boon',
      text = { 'All {C:green}probabilities{} are doubled', '{C:inactive}(mutation odds unchanged)' },
      conflicts = {},
@@ -532,8 +508,6 @@ mut{ key = 'card_pulls', name = 'Card Pulls', category = 'Twist', weight = 0.7,
          mods().mvp_mut_pack_price_mult = 0.5
      end }
 
--- Seed Money sets the interest cap to $50 outright (card.lua:2279), which this already gives,
--- and Money Tree needs it to appear.
 mut{ key = 'capitalism', name = 'Capitalism', category = 'Twist', weight = 0.7,
      text = { '{C:money}Starting cash{}, {C:attention}interest cap{} and', 'shop prices are all {C:attention}doubled{}' },
      conflicts = { 'poverty', 'high_roller', 'everything_must_go', 'card_pulls' },
@@ -632,7 +606,6 @@ mut{ key = 'overstocked', name = 'Overstocked', category = 'Twist',
          mods().mvp_mut_reroll_surcharge = 2
      end }
 
--- House rules: a Joker's effect for the whole run. The Joker itself would be a dead pick.
 mut{ key = 'four_fingers_rule', name = 'Four Fingers Rule', category = 'Twist', weight = 0.7,
      text = { 'Flushes and Straights can be', 'made with {C:attention}4{} cards' },
      conflicts = {},
@@ -672,7 +645,6 @@ mut{ key = 'boss_rush', name = 'Boss Rush', category = 'Twist', weight = 0.7,
      conflicts = { 'mercy_rule', 'treasure_hunter' },
      apply = function() mods().mvp_mut_boss_rush = 10 end }
 
--- The Ghost Deck and sleeve already do this.
 mut{ key = 'ghost_shop', name = 'Ghost Shop', category = 'Twist',
      text = { '{C:spectral}Spectral{} cards can', 'appear in the shop' },
      conflicts = {},
@@ -687,8 +659,6 @@ mut{ key = 'fabled_shop', name = 'Fabled Shop', category = 'Twist',
          sp().joker_slots = math.max(1, (sp().joker_slots or 5) - 1)
      end }
 
--- The flat cost overwrites every discount, so the reroll Vouchers and the D6 Tag are dead.
--- Free rerolls (Chaos the Clown) still skip it.
 mut{ key = 'galloping_domino', name = 'Galloping Domino', category = 'Twist',
      text = { 'Rerolls always cost {C:money}$7{}' },
      conflicts = { 'reroll_creep', 'overstocked', 'reroll_royalty' },
@@ -750,7 +720,7 @@ function MVP.roll_mutations(n)
         local roll, mt = math.random() * total, nil
         for _, c in ipairs(candidates) do
             roll = roll - (c.weight or 1)
-            if (c.weight or 1) > 0 then mt = c end   -- last positive-weight candidate absorbs float error
+            if (c.weight or 1) > 0 then mt = c end
             if roll < 0 and mt == c then break end
         end
         taken[mt.key] = true
@@ -763,7 +733,7 @@ function MVP.roll_mutations(n)
     for i = 1, n do
         local want = (i == 1 and 'Challenge') or (i == 2 and 'Boon') or cats[math.random(1, 3)]
         if not pick_from(want) then
-            for _, c2 in ipairs(cats) do 	-- Fall back through the other categories so the slot still fills.
+            for _, c2 in ipairs(cats) do
                 if c2 ~= want and pick_from(c2) then break end
             end
         end
@@ -776,7 +746,7 @@ function MVP.apply_mutations()
     for _, key in ipairs(G.GAME.mvp_mutations) do
         local mm = MVP.MUT_BY_KEY[key]
         if mm and mm.apply then
-            local ok, err = pcall(mm.apply) -- One bad mutation must not take the whole run down with it.
+            local ok, err = pcall(mm.apply)
             if not ok then
                 sendWarnMessage('Mutation ' .. key .. ' failed to apply: ' .. tostring(err), 'MoarVanillaPlease')
             end
@@ -806,7 +776,7 @@ function get_blind_amount(ante)
     if mm('mvp_mut_escalation') then
         mult = mult * (1 + 0.10 * (G.GAME.mvp_mut_blinds_beaten or 0))
     end
-    if mm('mvp_mut_deck_weight') and G.playing_cards then   -- Deck Weight
+    if mm('mvp_mut_deck_weight') and G.playing_cards then
         mult = mult * (1 + mm('mvp_mut_deck_weight') * math.max(0, 52 - #G.playing_cards))
     end
     if mult == 1 then return base end
@@ -834,14 +804,13 @@ function Blind:set_blind(blind, reset, silent)
         self.dollars = self.boss and mm('mvp_mut_boss_rush') or 0
         dollars_changed = true
     end
-    if mm('mvp_mut_rocket') and (G.GAME.mvp_mut_bosses_beaten or 0) > 0 then   -- Rocket Fuel
+    if mm('mvp_mut_rocket') and (G.GAME.mvp_mut_bosses_beaten or 0) > 0 then
         self.dollars = (MVP.plain(self.dollars) or 0) + G.GAME.mvp_mut_bosses_beaten
         dollars_changed = true
     end
     if self.boss then
-        if mm('mvp_mut_boss_hand') then ease_hands_played(mm('mvp_mut_boss_hand')) end      -- Encore
-        if mm('mvp_mut_boss_discard') then ease_discard(mm('mvp_mut_boss_discard')) end     -- Second Wind
-        -- Verdant Pact arms only when a Joker can be sold, or the Blind could not be won.
+        if mm('mvp_mut_boss_hand') then ease_hands_played(mm('mvp_mut_boss_hand')) end
+        if mm('mvp_mut_boss_discard') then ease_discard(mm('mvp_mut_boss_discard')) end
         if mm('mvp_mut_verdant') and G.jokers then
             for _, j in ipairs(G.jokers.cards) do
                 if not (j.ability and j.ability.eternal) then G.GAME.mvp_mut_verdant_on = true break end
@@ -864,7 +833,6 @@ local function hidden(slot)
     return (slot == 'Small' and mm('mvp_mut_no_small')) or (slot == 'Big' and mm('mvp_mut_no_big'))
 end
 
--- blind_on_deck must name a blind the select screen built a box for, or nothing is clickable.
 local function settle_blind_on_deck(select_next)
     local bs = G.GAME and G.GAME.round_resets and G.GAME.round_resets.blind_states
     local deck = G.GAME and G.GAME.blind_on_deck
@@ -886,8 +854,6 @@ end
 local mvp_mut_raw_new_boss = get_new_boss
 local mvp_mut_regular_roll = false
 
--- A Boss for the Big slot: never a Finisher, whatever the Ante. Another mod's cadence can
--- still hand one back, and then the slot keeps its Big Blind.
 local function regular_boss()
     local saved = G.GAME.win_ante
     G.GAME.win_ante = 1e9
@@ -905,7 +871,7 @@ function reset_blinds()
     local bs = G.GAME and G.GAME.round_resets and G.GAME.round_resets.blind_states
     local new_ante = bs and bs.Boss == 'Defeated'
     mvp_mut_reset_blinds()
-    if new_ante and mm('mvp_mut_big_boss') and G.GAME.round_resets.blind_choices then   -- Big Brother Is Watching
+    if new_ante and mm('mvp_mut_big_boss') and G.GAME.round_resets.blind_choices then
         local choices = G.GAME.round_resets.blind_choices
         choices.Big = 'bl_big'
         if pseudorandom('mvp_mut_big_boss') < 1 / mm('mvp_mut_big_boss') then
@@ -915,8 +881,6 @@ function reset_blinds()
     apply_blind_hides()
 end
 
--- A Boss in the Big slot is still the Big Blind: end_round advances the Ante on
--- get_type() == 'Boss' (state_events.lua:128), which would skip the real Boss.
 local mvp_mut_get_type = Blind.get_type
 function Blind:get_type()
     local t = mvp_mut_get_type(self)
@@ -924,35 +888,25 @@ function Blind:get_type()
     return t
 end
 
--- Vanilla skip steps Small -> Big -> Boss without checking for 'Hide': skipping Small under
--- Big Brother lands on the hidden Big Blind, which has no box on screen, and softlocks.
 local mvp_mut_skip_blind = G.FUNCS.skip_blind
 G.FUNCS.skip_blind = function(e)
-    if mm('mvp_mut_no_skip') then return end   -- No Skipping
+    if mm('mvp_mut_no_skip') then return end
     mvp_mut_skip_blind(e)
     settle_blind_on_deck(true)
 end
 
--- A button that can't be used looks like Discard with none left (can_discard): grey and
--- unclickable. hover = false also drops the hover shade, as vanilla does for the Skip
--- button of a Blind that isn't up next.
 local function grey_out(e)
     e.config.button = nil
     e.config.hover = false
     e.config.colour = G.C.UI.BACKGROUND_INACTIVE
 end
 
--- No Skipping: the Skip button's per-frame func is its hover proxy, so it is greyed out
--- there. blind_choice_handler paints it red when its Blind comes up; this runs every
--- frame after that. The proxy itself still shows the Tag's tooltip on hover.
 local mvp_mut_hover_tag_proxy = G.FUNCS.hover_tag_proxy
 G.FUNCS.hover_tag_proxy = function(e)
     mvp_mut_hover_tag_proxy(e)
     if mm('mvp_mut_no_skip') and e and e.config then grey_out(e) end
 end
 
--- No Rerolls: the Reroll button is greyed out the same way, and reroll_shop is guarded for
--- any other route in (the controller shortcut, other mods).
 local mvp_mut_can_reroll = G.FUNCS.can_reroll
 G.FUNCS.can_reroll = function(e)
     mvp_mut_can_reroll(e)
@@ -965,7 +919,6 @@ G.FUNCS.reroll_shop = function(e)
     return mvp_mut_reroll_shop(e)
 end
 
--- Double Boss: a Finisher every 4th Ante. `roll` is whichever Boss roll is being wrapped.
 local function finisher_cadence(roll, ...)
     if not mvp_mut_regular_roll and mm('mvp_mut_finisher_cadence') and G.GAME.round_resets and G.GAME.win_ante then
         local a = G.GAME.round_resets.ante
@@ -985,8 +938,6 @@ function get_new_boss()
     return finisher_cadence(mvp_mut_get_new_boss)
 end
 
--- Steamodded 26.x rolls each Ante's Boss through SMODS.get_new_blind and keeps get_new_boss
--- for the Boss reroll and the Boss Tag, so the cadence sits on both.
 if SMODS.get_new_blind then
     local mvp_mut_get_new_blind = SMODS.get_new_blind
     function SMODS.get_new_blind(blind_type, ...)
@@ -1000,7 +951,6 @@ function calculate_reroll_cost(skip_increment)
     mvp_mut_calc_reroll(skip_increment)
     local cr = G.GAME and G.GAME.current_round
     if not cr then return end
-    -- Vanilla passes skip_increment = falsy only after a paid reroll.
     if mm('mvp_mut_reroll_creep') and not skip_increment then
         G.GAME.mvp_mut_reroll_creep = (G.GAME.mvp_mut_reroll_creep or 0) + 1
     end
@@ -1009,7 +959,7 @@ function calculate_reroll_cost(skip_increment)
     if extra ~= 0 then
         cr.reroll_cost = (MVP.plain(cr.reroll_cost) or 0) + extra
     end
-    if mm('mvp_mut_flat_reroll') then cr.reroll_cost = mm('mvp_mut_flat_reroll') end   -- Galloping Domino
+    if mm('mvp_mut_flat_reroll') then cr.reroll_cost = mm('mvp_mut_flat_reroll') end
 end
 
 local mvp_mut_eval_round = G.FUNCS.evaluate_round
@@ -1035,7 +985,7 @@ G.FUNCS.evaluate_round = function(...)
         c:start_dissolve()
     end
 
-    if mm('mvp_mut_gift') then   -- Gift Wrapped
+    if mm('mvp_mut_gift') then
         for _, area in ipairs({ G.jokers, G.consumeables }) do
             for _, c in ipairs((area and area.cards) or {}) do
                 c.ability.extra_value = (MVP.plain(c.ability.extra_value) or 0) + mm('mvp_mut_gift')
@@ -1044,15 +994,14 @@ G.FUNCS.evaluate_round = function(...)
         end
     end
     G.GAME.mvp_mut_verdant_on = nil
-    -- Boss-only debuffs end with the Blind. Vanilla's reset pass skips Jokers (blind.lua:236).
     if mm('mvp_mut_rarity_raid') or mm('mvp_mut_parity') or mm('mvp_mut_verdant') then
         for _, area in ipairs({ G.jokers, G.hand, G.deck, G.discard }) do
             for _, c in ipairs((area and area.cards) or {}) do SMODS.recalc_debuff(c) end
         end
     end
-    if G.GAME.blind and G.GAME.blind.boss and G.GAME.blind_on_deck == 'Boss' then   -- end of the Ante
+    if G.GAME.blind and G.GAME.blind.boss and G.GAME.blind_on_deck == 'Boss' then
         G.GAME.mvp_mut_bosses_beaten = (G.GAME.mvp_mut_bosses_beaten or 0) + 1
-        if mm('mvp_mut_landlord') and G.jokers then   -- Landlord's Due
+        if mm('mvp_mut_landlord') and G.jokers then
             local pool = {}
             for _, j in ipairs(G.jokers.cards) do
                 if not j.ability.rental and j.config.center.rental_compat ~= false then pool[#pool + 1] = j end
@@ -1060,14 +1009,14 @@ G.FUNCS.evaluate_round = function(...)
             local j = pseudorandom_element(pool, pseudoseed('mvp_mut_landlord'))
             if j then j:set_rental(true); j:juice_up() end
         end
-        if mm('mvp_mut_expiration') and G.consumeables then   -- Expiration Date
+        if mm('mvp_mut_expiration') and G.consumeables then
             for _, c in ipairs(G.consumeables.cards) do c:start_dissolve() end
         end
     end
     return mvp_mut_eval_round(...)
 end
 
-local mvp_mut_set_cost = Card.set_cost  -- Shop prices for High Roller / Clearance Sale / Card Pulls / Collector / No Refunds.
+local mvp_mut_set_cost = Card.set_cost
 function Card:set_cost()
     mvp_mut_set_cost(self)
     local any = mm('mvp_mut_price_mult') or mm('mvp_mut_nonpack_mult')
@@ -1077,7 +1026,6 @@ function Card:set_cost()
 
     local set = self.ability and self.ability.set
     local c = MVP.plain(self.cost) or 0
-    -- 0 is a flag (Coupon, Astronomer) and Rentals are pinned to $1 by vanilla; neither is ours to move.
     if c > 0 and not (self.ability and self.ability.rental) then
         if mm('mvp_mut_price_mult') then c = c * mm('mvp_mut_price_mult') end
         if mm('mvp_mut_nonpack_mult') and set ~= 'Booster' then c = c * mm('mvp_mut_nonpack_mult') end
@@ -1097,7 +1045,7 @@ function Card:set_cost()
     self.sell_cost_label = self.facing == 'back' and '?' or self.sell_cost
 end
 
-local RARITY_NAME = { 'Common', 'Uncommon', 'Rare', 'Legendary' }   -- poll_rarity's numbers
+local RARITY_NAME = { 'Common', 'Uncommon', 'Rare', 'Legendary' }
 
 local BANNED_RARITY = {
     mvp_mut_no_common   = { Common = true },
@@ -1108,7 +1056,6 @@ local BANNED_RARITY = {
 local mvp_mut_poll_rarity = SMODS.poll_rarity
 function SMODS.poll_rarity(_pool_key, _rand_key)
     if _pool_key ~= 'Joker' then return mvp_mut_poll_rarity(_pool_key, _rand_key) end
-    -- Fabled Shop: shop Jokers roll on 'rarity<ante>sho' (UI_definitions.lua:848).
     if mm('mvp_mut_fabled') and type(_rand_key) == 'string' and _rand_key:sub(-3) == 'sho'
         and pseudorandom('mvp_mut_fabled') < 1 / mm('mvp_mut_fabled') then
         return 4
@@ -1128,10 +1075,8 @@ function SMODS.poll_rarity(_pool_key, _rand_key)
     for _, v in ipairs(ot.rarities) do
         if not ban[v.key] then kept[#kept + 1] = v end
     end
-    if #kept == 0 then return mvp_mut_poll_rarity(_pool_key, _rand_key) end     -- Nothing left to roll would mean an empty pool and no Jokers at all; leave it alone.
+    if #kept == 0 then return mvp_mut_poll_rarity(_pool_key, _rand_key) end
 
-    -- The result is still checked: a wrapper below this one can return a rarity without
-    -- reading the list (EndlessEngines' Royal Voucher returns Legendary outright).
     local saved, r, failed = ot.rarities, nil, false
     ot.rarities = kept
     for _ = 1, 3 do
@@ -1139,7 +1084,7 @@ function SMODS.poll_rarity(_pool_key, _rand_key)
         if not ok then failed = true break end
         if not ban[RARITY_NAME[res] or res] then r = res break end
     end
-    ot.rarities = saved   -- restored on the error path too, or every later poll is skewed
+    ot.rarities = saved
     if failed then return mvp_mut_poll_rarity(_pool_key, _rand_key) end
     if r then return r end
     local first = kept[1].key
@@ -1149,8 +1094,6 @@ function SMODS.poll_rarity(_pool_key, _rand_key)
     return first
 end
 
--- Banning every Tarot or Planet empties the pool, and get_current_pool then falls back to
--- Strength / Pluto (common_events.lua:2454), so the shop's type roll must not land there.
 local mvp_mut_card_for_shop = create_card_for_shop
 function create_card_for_shop(area)
     if not (mm('mvp_mut_no_tarots') or mm('mvp_mut_no_planets')) then return mvp_mut_card_for_shop(area) end
@@ -1165,18 +1108,16 @@ end
 
 local mvp_mut_create_card = create_card
 function create_card(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append)
-    -- A banned forced key falls through to get_current_pool(_type), which errors on a nil type,
-    -- and SMODS.create_card{key=...} passes none (CardSleeves' starting consumables do this).
     if _type == nil and forced_key and G.GAME and G.GAME.banned_keys
         and G.GAME.banned_keys[forced_key] and G.P_CENTERS[forced_key] then
         _type = G.P_CENTERS[forced_key].set
     end
     local c = mvp_mut_create_card(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append)
     if c and c.ability and c.ability.set == 'Joker' then
-        if mm('mvp_mut_all_rental') and not c.ability.rental and c.set_rental then -- set_rental/set_eternal rather than a direct ability write
+        if mm('mvp_mut_all_rental') and not c.ability.rental and c.set_rental then
             c:set_rental(true)
         end
-        if mm('mvp_mut_autosell_leftmost') and c.ability.eternal and c.set_eternal then -- No Commitments: no Eternal Jokers, so the leftmost stays sellable.
+        if mm('mvp_mut_autosell_leftmost') and c.ability.eternal and c.set_eternal then
             c:set_eternal(false)
         end
         if mm('mvp_mut_all_perishable') and not c.ability.perishable and c.set_perishable then
@@ -1186,7 +1127,7 @@ function create_card(_type, area, legendary, _rarity, skip_materialize, soulable
     return c
 end
 
-local mvp_mut_add_to_deck = Card.add_to_deck -- Fallback for rentals that never pass through create_card's shop path.
+local mvp_mut_add_to_deck = Card.add_to_deck
 function Card:add_to_deck(from_debuff)
     mvp_mut_add_to_deck(self, from_debuff)
     if mm('mvp_mut_all_rental') and self.ability and self.ability.set == 'Joker'
@@ -1205,7 +1146,7 @@ end
 function MVP.last_suit()
     if not mm('mvp_mut_last_suit') then return nil end
     local options = {}
-    for _, s in ipairs(SUITS) do   -- the dead suit is no burden drawn last
+    for _, s in ipairs(SUITS) do
         if s ~= mm('mvp_mut_dead_suit') then options[#options + 1] = s end
     end
     return ante_pick('last_suit', options)
@@ -1221,7 +1162,6 @@ function MVP.raid_parity()
     return ante_pick('parity', { 'odd', 'even' })
 end
 
--- Odd Todd and Even Steven's ranks; face cards are neither.
 local PARITY = { [14] = 'odd', [9] = 'odd', [7] = 'odd', [5] = 'odd', [3] = 'odd',
                  [10] = 'even', [8] = 'even', [6] = 'even', [4] = 'even', [2] = 'even' }
 
@@ -1257,22 +1197,21 @@ end
 --============================================================
 function EM_MOD.calculate(self, context)
     if not (G.GAME and G.GAME.modifiers) then return end
-    if context.pre_discard and not context.hook and mm('mvp_mut_toll') then   -- Toll Road
+    if context.pre_discard and not context.hook and mm('mvp_mut_toll') then
         ease_dollars(-mm('mvp_mut_toll'))
     end
     if context.individual and context.cardarea == G.play and context.other_card
-        and mm('mvp_mut_hiker') and not context.blueprint then   -- Hiker's Trail
+        and mm('mvp_mut_hiker') and not context.blueprint then
         local c = context.other_card
         c.ability.perma_bonus = (MVP.plain(c.ability.perma_bonus) or 0) + mm('mvp_mut_hiker')
     end
     if context.destroy_card and context.destroy_card.playing_card
         and (context.cardarea == G.play or context.cardarea == 'unscored')
         and mm('mvp_mut_fragile') and pseudorandom('mvp_mut_fragile') < 1 / mm('mvp_mut_fragile') then
-        return { remove = true }   -- Fragile Deck
+        return { remove = true }
     end
 end
 
--- Verdant Pact: selling a Joker lifts the debuff for the rest of the Blind.
 local mvp_mut_sell_card = Card.sell_card
 function Card:sell_card()
     local was_joker = self.ability and self.ability.set == 'Joker'
@@ -1287,7 +1226,7 @@ end
 --============================================================
 -- Draws
 --============================================================
-local mvp_mut_stay_flipped = Blind.stay_flipped   -- Wheel of Misfortune, on top of any Boss
+local mvp_mut_stay_flipped = Blind.stay_flipped
 function Blind:stay_flipped(area, card, from_area)
     if mvp_mut_stay_flipped(self, area, card, from_area) then return true end
     if area == G.hand and mm('mvp_mut_wheel') and pseudorandom('mvp_mut_wheel') < 1 / mm('mvp_mut_wheel') then
@@ -1295,7 +1234,6 @@ function Blind:stay_flipped(area, card, from_area)
     end
 end
 
--- Hooked: The Hook's own discard (blind.lua:503-521), after every hand.
 local mvp_mut_press_play = Blind.press_play
 function Blind:press_play()
     local ret = mvp_mut_press_play(self)
@@ -1321,7 +1259,6 @@ function Blind:press_play()
     return ret
 end
 
--- Ox Tax: debuff_hand runs once per hand played with check unset (state_events.lua:604).
 local mvp_mut_debuff_hand = Blind.debuff_hand
 function Blind:debuff_hand(cards, hand, handname, check)
     local ret = mvp_mut_debuff_hand(self, cards, hand, handname, check)
@@ -1332,7 +1269,6 @@ function Blind:debuff_hand(cards, hand, handname, check)
     return ret
 end
 
--- Last in Line / Stale Cards: drawn last means the front of G.deck.cards.
 local mvp_mut_shuffle = CardArea.shuffle
 function CardArea:shuffle(_seed)
     local ret = mvp_mut_shuffle(self, _seed)
@@ -1358,23 +1294,17 @@ end
 --============================================================
 -- Card values (Weak Spells, Watered Down, Powerhouse)
 --============================================================
--- Payout fields only. Counts, odds, thresholds, decays and inert placeholders are not
--- values the player is paid, so they are never scaled.
 local SCALE_KEYS = {
     mult = 'add', chips = 'add', t_mult = 'add', t_chips = 'add', s_mult = 'add',
     h_mult = 'add', h_chips = 'add', dollars = 'add', chip_mod = 'add', mult_mod = 'add',
     increase = 'add', hand_add = 'add', max = 'add',
     x_mult = 'x', Xmult = 'x', xmult = 'x', h_x_mult = 'x', x_chips = 'x',
 }
--- Per-Joker exceptions to SCALE_KEYS, inside ability.extra.
 local SCALE_SKIP = {
-    j_bootstraps = { dollars = true },      -- the $5 step, not a payout
-    j_ice_cream  = { chip_mod = true },     -- decay
-    j_swashbuckler = { mult = true },       -- recomputed from sell values
+    j_bootstraps = { dollars = true },
+    j_ice_cream  = { chip_mod = true },
+    j_swashbuckler = { mult = true },
 }
--- Jokers whose `extra` is a plain number: 'add' for a payout, 'gain' for a per-trigger
--- XMult increase (scaled raw), 'x' for an XMult. Anything unlisted (counts, odds,
--- thresholds, decays, unused) is left alone.
 local SCALE_EXTRA = {
     j_abstract = 'add', j_arrowhead = 'add', j_banner = 'add', j_blue_joker = 'add', j_bull = 'add',
     j_cloud_9 = 'add', j_credit_card = 'add', j_delayed_grat = 'add', j_egg = 'add', j_erosion = 'add',
@@ -1396,7 +1326,7 @@ local function scaled(v, how, f)
     if not n or n == 0 then return v end
     local out
     if how == 'x' then
-        if n <= 1 then return v end   -- X1 is inert; the bonus above it is what scales
+        if n <= 1 then return v end
         out = math.floor((1 + (n - 1) * f) * 100 + 0.5) / 100
     elseif n == math.floor(n) then
         out = math.max(1, math.floor(n * f + 0.5))
@@ -1413,7 +1343,7 @@ local function scale_joker(card, f)
             a[k] = scaled(a[k], how, f)
         end
     end
-    if a.Xmult ~= nil and a.x_mult ~= nil then a.Xmult = a.x_mult end   -- one value, two names
+    if a.Xmult ~= nil and a.x_mult ~= nil then a.Xmult = a.x_mult end
     if type(a.extra) == 'table' then
         local skip = SCALE_SKIP[key] or {}
         for k, v in pairs(a.extra) do
@@ -1434,12 +1364,10 @@ function Card:set_ability(center, initial, delay_sprites)
     if mm('mvp_mut_joker_scale') and set == 'Joker' then
         scale_joker(self, mm('mvp_mut_joker_scale'))
     end
-    -- Weak Spells. Death needs exactly two cards, so it keeps its two.
     if mm('mvp_mut_weak_spells') and (set == 'Tarot' or set == 'Spectral')
         and self.config.center.key ~= 'c_death' then
         local n = MVP.plain(self.ability.max_highlighted)
         if n and n > 1 then
-            -- consumeable is the center's own config table (card.lua:418); copy before writing.
             if self.ability.consumeable == self.config.center.config then
                 self.ability.consumeable = copy_table(self.ability.consumeable)
             end
@@ -1452,8 +1380,6 @@ end
 --============================================================
 -- Shop
 --============================================================
--- Reroll Royalty: one free reroll per shop, on top of the round's own. new_round copies
--- the base into the round from a queued event (state_events.lua:259); this one follows it.
 local mvp_mut_new_round = new_round
 function new_round(...)
     local ret = mvp_mut_new_round(...)
@@ -1467,7 +1393,6 @@ function new_round(...)
     return ret
 end
 
--- Mega Packs: the same kind of pack, Mega size.
 local mvp_mut_get_pack = get_pack
 function get_pack(_key, _type)
     local pack = mvp_mut_get_pack(_key, _type)
@@ -1505,8 +1430,6 @@ function SMODS.smeared_check(card, suit)
     return s ~= nil and (red[s] or false) == (red[suit] or false)
 end
 
--- Splash: evaluate_play reads `SMODS.always_scores(card) or next(find_joker('Splash'))`
--- (overrides.lua:2664), and always_scores is read nowhere else.
 local mvp_mut_always_scores = SMODS.always_scores
 function SMODS.always_scores(card)
     if mm('mvp_mut_splash') then return true end
@@ -1540,21 +1463,17 @@ local function ban_pool(pool_key)
     end
 end
 
-
--- Ban a whole consumable type: its cards, its Booster packs, its skip Tag, and everything that
--- only creates or rewards that type. A creator can't simply be left in: with every card of the
--- type banned, get_current_pool falls back to Strength / Pluto (common_events.lua:2454).
 local CONSUMABLE_BAN = {
     Tarot  = { packs = 'arcana', tag = 'tag_charm', keys = {
-        'v_tarot_merchant', 'v_tarot_tycoon', 'v_omen_globe',     -- Omen Globe only seeds Arcana packs
+        'v_tarot_merchant', 'v_tarot_tycoon', 'v_omen_globe',
         'j_8_ball', 'j_cartomancer', 'j_hallucination', 'j_vagabond', 'j_superposition',
         'j_fortune_teller',
-        'c_medium', 'Purple',                                      -- Purple seals create Tarots
+        'c_medium', 'Purple',
     } },
     Planet = { packs = 'celestial', tag = 'tag_meteor', keys = {
         'v_planet_merchant', 'v_planet_tycoon', 'v_telescope', 'v_observatory',
         'j_constellation', 'j_satellite', 'j_astronomer',
-        'c_high_priestess', 'c_trance', 'Blue',                    -- Blue seals create Planets
+        'c_high_priestess', 'c_trance', 'Blue',
     } },
 }
 local function ban_consumable(pool_key)
@@ -1570,7 +1489,7 @@ local function ban_consumable(pool_key)
     for _, k in ipairs(cfg.keys) do G.GAME.banned_keys[k] = true end
 end
 
-local function apply_hand_tweaks() -- Poker-hand base values, applied once the hand table exists.
+local function apply_hand_tweaks()
     local focus = mm('mvp_mut_score_focus')
     if focus and G.GAME.hands then
         local cf = focus == 'chips' and 2 or 0.5
@@ -1587,15 +1506,13 @@ local function apply_hand_tweaks() -- Poker-hand base values, applied once the h
         end
     end
 
-    if mm('mvp_mut_chaos_theory') and G.GAME.hands then  -- Chaos Theory: randomises each hand's base chips and mult independently, 0.5x-2x.
+    if mm('mvp_mut_chaos_theory') and G.GAME.hands then
         local function put(h, k, f)
             local b = MVP.plain(h[k]); if not b then return end
             local nv = math.max(1, math.floor(b * f + 0.5))
             h[k] = to_big and to_big(nv) or nv
         end
         for _, h in pairs(G.GAME.hands) do
-            -- Uniform in log space, so 0.5x and 2x are equally likely. A linear 0.5-2 roll
-            -- averages 1.25x per factor, a buff the text does not promise.
             local fc = 2 ^ (pseudorandom('mvp_mut_chaos_c') * 2 - 1)
             local fm = 2 ^ (pseudorandom('mvp_mut_chaos_m') * 2 - 1)
             put(h, 'chips', fc); put(h, 's_chips', fc)
@@ -1615,7 +1532,7 @@ local function rebuild_deck()
     if mm('mvp_mut_wild_deck') and G.P_CENTERS.m_wild then
         for _, c in ipairs(G.playing_cards) do c:set_ability(G.P_CENTERS.m_wild, true, true) end
     end
-    if mm('mvp_mut_lucky_sevens') and G.P_CENTERS.m_lucky then -- Lucky Seven: every 7 becomes a Lucky card with a Red Seal.
+    if mm('mvp_mut_lucky_sevens') and G.P_CENTERS.m_lucky then
         for _, c in ipairs(G.playing_cards) do
             if (c.get_id and c:get_id()) == 7 then
                 c:set_ability(G.P_CENTERS.m_lucky, true, true)
@@ -1624,14 +1541,14 @@ local function rebuild_deck()
         end
     end
 
-    if mm('mvp_mut_numbers_to_stone') and G.P_CENTERS.m_stone then -- Rankless: every number card (rank < Jack) becomes a Stone Card.
+    if mm('mvp_mut_numbers_to_stone') and G.P_CENTERS.m_stone then
         for _, c in ipairs(G.playing_cards) do
             local id = c.get_id and c:get_id() or 0
             if id >= 2 and id < 11 then c:set_ability(G.P_CENTERS.m_stone, true, true) end
         end
     end
 
-    if mm('mvp_mut_no_numbers') then -- Courtless
+    if mm('mvp_mut_no_numbers') then
         for i = #G.deck.cards, 1, -1 do
             local c = G.deck.cards[i]
             local id = c.get_id and c:get_id() or 0
@@ -1675,7 +1592,7 @@ local function rebuild_deck()
                 local src = G.deck.cards[pseudorandom('mvp_mut_pad', 1, #G.deck.cards)]
                 if src then
                     local c = copy_card(src, nil, nil, nil)
-                    if mm('mvp_mut_all_enhanced') then -- Heavy Deck: vanilla's own enhancement pool and weights
+                    if mm('mvp_mut_all_enhanced') then
                         local ek = SMODS.poll_enhancement({ key = 'mvp_mut_enh', guaranteed = true })
                         if ek and G.P_CENTERS[ek] then c:set_ability(G.P_CENTERS[ek], true, true) end
                     end
@@ -1692,8 +1609,6 @@ local function rebuild_deck()
         G.playing_cards[#G.playing_cards + 1] = c
     end
 
-    -- After every add/remove above, so Courtless or Thin Deck can't take marked cards back
-    -- out and Heavy Deck can't copy them.
     local function pick_cards(n)
         local idx, out = {}, {}
         for i = 1, #G.playing_cards do idx[i] = i end
@@ -1705,7 +1620,7 @@ local function rebuild_deck()
         return out
     end
 
-    if mm('mvp_mut_random_seals') then -- Broken Deck
+    if mm('mvp_mut_random_seals') then
         local seals, banned = {}, G.GAME.banned_keys or {}
         for _, k in ipairs(SEALS) do
             if not banned[k] then seals[#seals + 1] = k end
@@ -1715,7 +1630,7 @@ local function rebuild_deck()
         end
     end
 
-    if mm('mvp_mut_random_editions') then -- Limited Edition: Aura's roll (base editions, no Negative)
+    if mm('mvp_mut_random_editions') then
         for _, c in ipairs(pick_cards(mm('mvp_mut_random_editions'))) do
             local ed = poll_edition('mvp_mut_edition', nil, true, true, { 'e_negative', 'e_polychrome', 'e_holo', 'e_foil' })
             if ed and c.set_edition then c:set_edition(ed, true, true) end
@@ -1727,18 +1642,13 @@ end
 --============================================================
 -- START
 --============================================================
--- Called explicitly by the mode's start_run wrapper, after the rolled keys are stored on
--- G.GAME - not a start_run wrapper of its own, which would nest inside the mode's and run
--- before the keys existed. mvp_mut_applied guards a loaded save, whose modifiers and params
--- are already baked into the serialised G.GAME.
 
 function MVP.mutations_apply()
     if not (G.GAME and G.GAME.mvp_mutations and #G.GAME.mvp_mutations > 0) then return end
     if G.GAME.mvp_mut_applied then return end
     G.GAME.mvp_mut_applied = true
 
-    MVP.apply_mutations()   -- base starting_params + modifier flags
-
+    MVP.apply_mutations()
     if mm('mvp_mut_no_tarots') then ban_consumable('Tarot') end
     if mm('mvp_mut_no_planets') then ban_consumable('Planet') end
 
@@ -1749,11 +1659,11 @@ function MVP.mutations_apply()
 
     if mm('mvp_mut_win_ante') then G.GAME.win_ante = mm('mvp_mut_win_ante') end
 
-    if mm('mvp_mut_voucher_starter') then   -- after the bans, so a banned Voucher is never granted
+    if mm('mvp_mut_voucher_starter') then
         local skip = { v_blank = true }
         local back = G.GAME.selected_back and G.GAME.selected_back.effect and G.GAME.selected_back.effect.config or {}
         local sleeve = MVP.SLEEVE_START and MVP.SLEEVE_START[G.GAME.selected_sleeve or ''] or {}
-        for _, cfg in ipairs({ back, sleeve }) do   -- the deck and sleeve grant theirs after this
+        for _, cfg in ipairs({ back, sleeve }) do
             if cfg.voucher then skip[cfg.voucher] = true end
             for _, k in ipairs(cfg.vouchers or {}) do skip[k] = true end
         end
@@ -1780,8 +1690,8 @@ function MVP.mutations_apply()
         if G.GAME.shop then G.GAME.shop.joker_max = (G.GAME.shop.joker_max or 2) + 1 end
     end
 
-    apply_blind_hides()   -- No Small Talk / Big Brother apply to ante 1 here; reset_blinds handles later antes.
-    apply_hand_tweaks()   -- G.GAME.hands already exists here
+    apply_blind_hides()
+    apply_hand_tweaks()
 end
 
 local SP_FLOOR = { hands = 1, discards = 0, hand_size = 1, joker_slots = 0, consumable_slots = 0 }
@@ -1808,15 +1718,13 @@ function MVP.mutations_finish()
         for _, j in ipairs(G.GAME.mvp_mut_jokers) do
             G.E_MANAGER:add_event(Event({ func = function()
                 if not G.P_CENTERS[j.k] then return true end
-                -- add_joker sets the edition after add_to_deck, or Negative never grants its slot;
-                -- it skips create_card, so Eternal Kingdom's all_eternal is passed through by hand.
                 add_joker(j.k, j.e, true, mm('all_eternal'))
                 return true
             end }))
         end
     end
 
-    for i, j in ipairs(G.GAME.mvp_mut_random_jokers or {}) do   -- Opening Act / Polychrome Debut
+    for i, j in ipairs(G.GAME.mvp_mut_random_jokers or {}) do
         G.E_MANAGER:add_event(Event({ func = function()
             if G.jokers and #G.jokers.cards < G.jokers.config.card_limit then
                 local c = create_card('Joker', G.jokers, nil, j.r, nil, nil, nil, 'mvp_start' .. i)
@@ -1852,7 +1760,7 @@ function MVP.mutations_finish()
             for k, h in pairs(G.GAME.hands or {}) do
                 if h.visible then names[#names + 1] = k end
             end
-            table.sort(names)   -- pairs() order is undefined
+            table.sort(names)
             for i = 1, mm('mvp_mut_leveled_up') do
                 local k, idx = pseudorandom_element(names, pseudoseed('mvp_mut_level' .. i))
                 if not k then break end
@@ -1870,7 +1778,7 @@ end
 -- ERRATIC MODE
 --============================================================
 
-local STAKE_MIN, STAKE_MAX = 1, 8   -- White through Gold
+local STAKE_MIN, STAKE_MAX = 1, 8
 
 local MUT_MIN, MUT_MAX = 0, 8
 MVP.mutation_cfg = MVP.mutation_cfg or { count = 0 }
@@ -1880,7 +1788,6 @@ local function mutation_count()
     return math.max(MUT_MIN, math.min(MUT_MAX, n))
 end
 
--- Flux mode borrows EndlessEngines' own Flux code, so it only exists when that mod is loaded.
 local function flux_available()
     return EEng ~= nil and type(EEng.flux_activate) == 'function'
         and type(EEng.flux_destabilize) == 'function'
@@ -1890,8 +1797,6 @@ local function flux_text()
     return { 'Applies {C:attention}Flux{} deck and sleeve', 'randomness to the run.' }
 end
 
--- Hover anywhere on the toggle: the container covers the label, and the checkbox is its own
--- collidable element, so it needs the tooltip too.
 local function with_flux_tooltip(node)
     local tip = { title = 'Flux', text = flux_text() }
     node.config = node.config or {}
@@ -1904,13 +1809,10 @@ local function with_flux_tooltip(node)
     return node
 end
 
--- The Flux Deck and Flux Sleeve together, as the base layer: mutations, the deck perk and the
--- sleeve then land on the rolled loadout, as they would on any deck. The roll is not stashed
--- for EndlessEngines' post-start_run re-apply, which would overwrite all of them.
 function MVP.flux_apply()
     if not flux_available() then return end
-    EEng.flux_activate()          -- Flux Deck: every value randomized
-    EEng.flux_destabilize(false)  -- Flux Sleeve on the Flux Deck: loadout and deck rerolled
+    EEng.flux_activate()
+    EEng.flux_destabilize(false)
 end
 
 local function best_mutation()
@@ -1928,18 +1830,12 @@ local function record_mutation_win()
     end
 end
 
--- Vanilla decks and CardSleeves' own sleeves only. Modded ones (Flux, Gauntlet, Prismatic...)
--- would stack with or contradict the mutations and the Flux toggle.
 local VANILLA_DECKS = {
     b_red = true, b_blue = true, b_yellow = true, b_green = true, b_black = true,
     b_magic = true, b_nebula = true, b_ghost = true, b_abandoned = true, b_checkered = true,
     b_zodiac = true, b_painted = true, b_anaglyph = true, b_plasma = true, b_erratic = true,
 }
 
--- True if a deck or sleeve would start the run holding a card the mutations ban (the Magic
--- deck and sleeve's Fools under No Magic), which would hand out exactly what was banned.
--- Both variants of each CardSleeves sleeve that starts with something a ban covers. A sleeve
--- rewrites its own config when drawn on its matching deck, so its live config can't be trusted.
 local SLEEVE_START = {
     sleeve_casl_magic  = { consumables = { 'c_fool', 'c_fool' }, vouchers = { 'v_crystal_ball', 'v_omen_globe' } },
     sleeve_casl_nebula = { vouchers = { 'v_telescope', 'v_observatory' } },
@@ -1990,7 +1886,7 @@ local function random_sleeve_key(banned, nodeck)
             pool[#pool + 1] = s.key
         end
     end
-    table.sort(pool)   -- pairs() order is undefined
+    table.sort(pool)
     if #pool == 0 then return 'sleeve_casl_none' end
     return pool[math.random(1, #pool)]
 end
@@ -2005,7 +1901,6 @@ local mvp_run_flux_pending = false
 
 G.FUNCS.mvp_start_mutation = function(e)
     if G.OVERLAY_MENU then G.FUNCS.exit_overlay_menu() end
-    -- Mutations first: the deck and sleeve are picked around what they ban.
     local count = mutation_count()
     local keys = MVP.roll_mutations(count)
     local banned, nodeck = {}, {}
@@ -2016,7 +1911,7 @@ G.FUNCS.mvp_start_mutation = function(e)
     end
     local deck  = random_deck(banned, nodeck)
     local stake = math.random(STAKE_MIN, STAKE_MAX)
-    if CardSleeves then -- If CardSleeves installed
+    if CardSleeves then
         local sk = random_sleeve_key(banned, nodeck)
         if sk then G.viewed_sleeve = sk end
     end
@@ -2026,8 +1921,6 @@ G.FUNCS.mvp_start_mutation = function(e)
     G.FUNCS.start_run(e, { stake = stake, deck = deck })
 end
 
--- Deck Medley: a second vanilla deck's perk, applied the way the primary's is. Its run-time
--- effects (Plasma, Anaglyph) go through the Back:trigger_effect wrapper.
 local function apply_medley(primary)
     if not mm('mvp_mut_medley') then return end
     local pool = {}
@@ -2057,10 +1950,9 @@ function Back:apply_to_run(...)
         mvp_pending = nil
         mvp_finish_pending = true
         ours = true
-        if G.GAME.mvp_flux then MVP.flux_apply() end   -- base layer, under the mutations
-        MVP.mutations_apply()   -- before the deck perk below
+        if G.GAME.mvp_flux then MVP.flux_apply() end
+        MVP.mutations_apply()
     elseif mvp_run_flux_pending and G.GAME then
-        -- New Run's Flux toggle. The Flux Deck or Sleeve already brings it, so it isn't doubled.
         mvp_run_flux_pending = false
         local deck = self.effect and self.effect.center and self.effect.center.key
         local sleeve = G.GAME.selected_sleeve or G.viewed_sleeve
@@ -2073,7 +1965,7 @@ function Back:apply_to_run(...)
     local ret = mvp_apply_to_run(self, ...)
     if ours then
         apply_medley(self)
-        MVP.mutations_post_deck()   -- deck and sleeve have both landed by here
+        MVP.mutations_post_deck()
     end
     return ret
 end
@@ -2081,22 +1973,17 @@ end
 local mvp_erratic_start_run = Game.start_run
 function Game:start_run(args)
     mvp_erratic_start_run(self, args)
-    -- apply_to_run consumes this, but a save load skips that seam entirely, so clear it
-    -- rather than leave a rolled set staged for whatever run starts next.
     mvp_pending = nil
     mvp_run_flux_pending = false
     if mvp_finish_pending then
         mvp_finish_pending = false
-        MVP.mutations_finish()   -- deck rebuild, now that G.deck exists
+        MVP.mutations_finish()
     end
 end
 
 --============================================================
 -- Flux on the New Run screen
 --============================================================
--- Erratic's Flux base layer for an ordinary run. The toggle sits in the empty column vanilla
--- leaves right of PLAY (run_setup_option), mirroring Seeded Run on the left, and like Seeded
--- Run it lasts for the session.
 MVP.run_flux = MVP.run_flux or { on = false }
 
 local function find_play_row(node)
@@ -2123,7 +2010,6 @@ function G.UIDEF.run_setup_option(_type)
     return t
 end
 
--- Challenge runs keep their own rules.
 local mvp_start_setup_run = G.FUNCS.start_setup_run
 G.FUNCS.start_setup_run = function(e)
     mvp_run_flux_pending = G.SETTINGS.current_setup == 'New Run' and MVP.run_flux.on
@@ -2131,8 +2017,6 @@ G.FUNCS.start_setup_run = function(e)
     return mvp_start_setup_run(e)
 end
 
--- Steamodded's paged run select replaces that screen whenever a mod adds a page, as CardSleeves
--- does. The toggle goes at the end of its nav bar, right of Play and Quick Start.
 if SMODS.RunSelect and SMODS.RunSelect.Functions then
     local mvp_nav_bar = SMODS.RunSelect.Functions.nav_bar
     function SMODS.RunSelect.Functions.nav_bar()

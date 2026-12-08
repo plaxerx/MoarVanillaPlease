@@ -1,4 +1,4 @@
--- Pinochle - Peek Store.
+-- Pinochle - Peek Store
 
 local PEEK_MAX = 8
 
@@ -14,8 +14,8 @@ function MVP.peek_allowed()
     if not (G.STATE == G.STATES.SHOP and G.shop_jokers and G.GAME) then return false end
     local mode = (MVP.CFG and MVP.CFG.peek_mode) or 2
     if mode == 1 then return false end
-    if mode == 3 then return true end                 -- Always (debug)
-    return is_endless() or G.GAME.seeded == true      -- Endless & Seeded
+    if mode == 3 then return true end
+    return is_endless() or G.GAME.seeded == true
 end
 
 local mvp_update_shop = Game.update_shop
@@ -59,14 +59,13 @@ local EDITION_TAGS = {
 }
 
 local function edition_name(ed)
-    if type(ed) == 'table' then ed = next(ed) and ('e_' .. next(ed)) end   -- vanilla-style {foil = true}
+    if type(ed) == 'table' then ed = next(ed) and ('e_' .. next(ed)) end
     if type(ed) ~= 'string' then return nil end
     local ok, name = pcall(localize, { type = 'name_text', key = ed, set = 'Edition' })
     if ok and name and name ~= '' and name ~= 'ERROR' then return name:lower() end
     return (ed:gsub('^e_', ''))
 end
 
--- Unspent edition Tags wait for the next editionless shop Joker (tag.lua store_joker_modify)
 local function pending_edition_tags()
     local q = {}
     for _, tag in ipairs(G.GAME.tags or {}) do
@@ -162,7 +161,6 @@ local function sim_shop_card(tag_q)
     }
 end
 
--- Steamodded's weighted shop (weights.lua SMODS.create_shop_card), used once any mod enables object_weights
 local function sim_weighted_card(tag_q)
     local ante = G.GAME.round_resets.ante
     local t = { type = SMODS.poll_object_type({ seed = 'cdt' .. ante }) }
@@ -170,13 +168,11 @@ local function sim_weighted_card(tag_q)
     if t.key == 'INTERNAL_PLAYING_CARD' then t.key = nil; t.set = 'Base' end
     local flags = SMODS.calculate_context({ create_shop_card = true, set = t.type, key = t.key, cardarea = G.shop_jokers })
     t = SMODS.merge_defaults(flags and flags.shop_create_flags or {}, t)
-
     local center = t.key and G.P_CENTERS[t.key]
     if not center and t.set ~= 'Base' then return { set = t.type or '?', key = nil } end
     local set = center and center.set ~= 'Default' and center.set or t.set or t.type
     local key = center and center.key or 'c_base'
 
-    -- Base cards take SMODS.create_card's suit and rank; Enhanced ones take create_card's front.
     local front
     if set == 'Base' then
         local suit = pseudorandom_element(SMODS.Suits, pseudoseed('sccsuit' .. ante)).card_key
@@ -237,7 +233,6 @@ function MVP.predict_shop()
     if not (G.GAME and G.GAME.pseudorandom and G.GAME.current_round) then return {} end
     local depth = peek_depth()
     local joker_max = math.max(1, MVP.plain(G.GAME.shop and G.GAME.shop.joker_max) or 2)
-
     local used = G.GAME.used_jokers
     local saved_pr, saved_used = shallow_copy(G.GAME.pseudorandom), shallow_copy(used)
     local tag_q = pending_edition_tags()
@@ -250,7 +245,6 @@ function MVP.predict_shop()
         local cumulative = 0
         for r = 1, depth do
             cumulative = cumulative + reroll_cost(r)
-            -- Rerolled-away cards leave the pool; fresh ones join it (card.lua Card:remove / set_ability)
             for _, k in ipairs(shelf) do
                 if not next(SMODS.find_card(k, true)) then used[k] = nil end
             end

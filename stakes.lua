@@ -10,9 +10,9 @@ SMODS.Atlas{ key = 'mvp_stickers', path = 'mvp_stickers.png', px = 71, py = 95 }
 local mvp_get_blind_amount = get_blind_amount
 
 local BLIND_TABLE = {
-    [4] = { [0] = 100, 300, 1100, 4000, 12000, 30000, 80000,  160000, 300000 },  -- Platinum
-    [5] = { [0] = 120, 350, 1200, 4800, 15000, 36000, 120000, 240000, 400000 },  -- Legendary
-    [6] = { [0] = 150, 400, 1500, 6000, 20000, 50000, 160000, 320000, 500000 },  -- Ascendant
+    [4] = { [0] = 100, 300, 1100, 4000, 12000, 30000, 80000,  160000, 300000 },
+    [5] = { [0] = 120, 350, 1200, 4800, 15000, 36000, 120000, 240000, 400000 },
+    [6] = { [0] = 150, 400, 1500, 6000, 20000, 50000, 160000, 320000, 500000 },
 }
 
 local PURPLE_ANTE8 = 200000
@@ -36,7 +36,7 @@ function get_blind_amount(ante)
     end
 
     local base = mvp_get_blind_amount(ante)
-    local mult = tbl[8] / PURPLE_ANTE8          -- 1.5x for Platinum, 2.0x for Legendary
+    local mult = tbl[8] / PURPLE_ANTE8
     return (to_big and to_big(base) or base) * mult
 end
 SMODS.get_blind_amount = get_blind_amount
@@ -46,8 +46,6 @@ local function set_blinds(tier)
     mods.mvp_blind_tier = math.max(mods.mvp_blind_tier or 0, tier)
 end
 
--- Mythic and beyond's new ante victory requirement. `roll` is whichever Boss roll is being
--- wrapped.
 local function boss_cadence(roll, ...)
     local mods = G.GAME and G.GAME.modifiers
     if mods and mods.mvp_boss_cadence and G.GAME.round_resets and G.GAME.win_ante then
@@ -68,8 +66,6 @@ function get_new_boss()
     return boss_cadence(mvp_get_new_boss)
 end
 
--- Steamodded 26.x rolls each Ante's Boss through SMODS.get_new_blind and keeps get_new_boss
--- for the Boss reroll and the Boss Tag, so the cadence sits on both.
 if SMODS.get_new_blind then
     local mvp_get_new_blind = SMODS.get_new_blind
     function SMODS.get_new_blind(blind_type, ...)
@@ -84,7 +80,6 @@ end
 
 function MVP.interest_step()
     if not G.GAME then return 5 end
-    -- mvp_interest_7 is read only as a fallback, for a run saved before interest_step existed.
     return MVP.plain(G.GAME.interest_step) or (G.GAME.mvp_interest_7 and 7) or 5
 end
 
@@ -101,7 +96,6 @@ function MVP.interest_payout()
     local bonus = math.min(math.floor(dollars / VANILLA_STEP), cap)
     return base + (amount - 1) * bonus
 end
-
 
 --============================================================
 -- Added Stakes
@@ -121,7 +115,7 @@ SMODS.Stake{
     shiny = true,
     loc_txt = {},
     modifiers = function()
-        set_blinds(4)   -- increased blind requirements on row 4
+        set_blinds(4)
     end,
 }
 SMODS.Stake{
@@ -138,8 +132,8 @@ SMODS.Stake{
     loc_txt = {},
     modifiers = function()
         local sp = G.GAME.starting_params
-        sp.discards = sp.discards + 1 -- we returned your discard
-        sp.hands = math.max(1, sp.hands - 1) -- for a price..
+        sp.discards = sp.discards + 1
+        sp.hands = math.max(1, sp.hands - 1)
     end,
 }
 SMODS.Stake{
@@ -155,12 +149,11 @@ SMODS.Stake{
     shiny = true,
     loc_txt = {},
     modifiers = function()
-        -- A number any mod can set, not a stake-specific flag - see MVP.interest_step.
         G.GAME.interest_step = 7
     end,
 }
 SMODS.Stake{
-    key = 'legendary', -- I placed this as the first realistic gate for difficulty, feel free to stop here...
+    key = 'legendary',
     order = 12,
     name = 'Legendary Stake',
     atlas = 'mvp_chips',
@@ -171,11 +164,11 @@ SMODS.Stake{
     shiny = true,
     loc_txt = {},
     modifiers = function()
-        set_blinds(5)   -- increased blind requirements on row 5
+        set_blinds(5)
     end,
 }
 SMODS.Stake{
-    key = 'mythic', -- ...or don't, you have to win ante 10 now for the remaining 4 stakes!
+    key = 'mythic',
     order = 13,
     name = 'Mythic Stake',
     atlas = 'mvp_chips',
@@ -205,8 +198,8 @@ SMODS.Stake{
     loc_txt = {},
     modifiers = function()
         local sp = G.GAME.starting_params
-        sp.hands = sp.hands + 1 -- I have altered the deal
-        sp.joker_slots = math.max(1, sp.joker_slots - 1) -- Pray I do not alter the deal again
+        sp.hands = sp.hands + 1
+        sp.joker_slots = math.max(1, sp.joker_slots - 1)
     end,
 }
 SMODS.Stake{
@@ -222,7 +215,7 @@ SMODS.Stake{
     shiny = true,
     loc_txt = {},
     modifiers = function()
-        set_blinds(6)   -- increased blind requirements on row 5
+        set_blinds(6)
     end,
 }
 SMODS.Stake{
@@ -238,8 +231,8 @@ SMODS.Stake{
     loc_txt = {},
     modifiers = function()
         local sp = G.GAME.starting_params
-        sp.hands = math.max(1, sp.hands - 1) -- I altered the deal again
-        sp.discards = math.max(0, sp.discards - 1) -- good luck
-        sp.hand_size = math.max(3, sp.hand_size - 1) -- you'll need it
+        sp.hands = math.max(1, sp.hands - 1)
+        sp.discards = math.max(0, sp.discards - 1)
+        sp.hand_size = math.max(3, sp.hand_size - 1)
     end,
 }

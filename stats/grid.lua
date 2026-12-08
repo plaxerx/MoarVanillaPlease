@@ -1,30 +1,11 @@
--- Moar Stats Please - the completion grid. Which stakes have been cleared on which decks,
--- and with which sleeves.
---
--- THE THIRD DIMENSION
--- Decks x Stakes is a natural grid. Sleeves make it a cube, and a cube does not fit on a
--- screen, so the third axis is a SLICE rather than a subdivision:
---
---   * Row axis toggles between Decks and Sleeves. Both are drawn against Stakes.
---   * With Decks on the rows, a sleeve filter picks which slice of the cube to read:
---     "Any sleeve" collapses the axis, and choosing one reads the deck+sleeve+stake cell.
---
--- A slice keeps every cell one glyph and the grid one screen however many decks, stakes and
--- sleeves are installed. Subdividing cells instead would have to shrink with the roster and
--- would be unreadable by the time three mods are loaded.
---
--- SCALING
--- Rows come from G.P_CENTER_POOLS, columns from G.P_CENTER_POOLS.Stake, sleeves from the
--- sleeve pool: a modded deck or stake appears with no edit here. Cell size is computed from
--- the column count, so more stakes means smaller chips rather than a grid off the edge of
--- the screen.
+-- Moar Stats Please - the completion grid
 
 local LABEL_W = 2.5
 local GRID_W = 5.4
 
 MSP.view = MSP.view or {}
 MSP.view.axis = MSP.view.axis or 'decks'
-MSP.view.sleeve = MSP.view.sleeve or nil        -- nil = any sleeve
+MSP.view.sleeve = MSP.view.sleeve or nil
 
 --============================================================
 -- Rosters
@@ -40,8 +21,6 @@ local function name_of(key, set)
     return (c and c.name) or tostring(key)
 end
 
--- Stakes in ladder order, carrying the colour the game already uses for them so the grid
--- matches the chips on the deck select screen.
 local function stake_list()
     local out = {}
     for i, center in ipairs(pool('Stake')) do
@@ -62,8 +41,6 @@ local function stake_list()
     return out
 end
 
--- Ordered the way the collection orders decks, so the grid reads in the same sequence the
--- deck select screen does. Modded decks carry an order too and slot in on their own.
 local function deck_list()
     local out = {}
     for _, center in ipairs(pool('Back')) do
@@ -77,8 +54,6 @@ local function deck_list()
     return out
 end
 
--- Sleeves only exist when CardSleeves is loaded. Falling back to the keys already recorded
--- means the axis still works if the pool is named something else in a future version.
 local function sleeve_list(store)
     local out, seen = {}, {}
     for _, center in ipairs(pool('Sleeve')) do
@@ -106,9 +81,6 @@ end
 --============================================================
 -- Cell state
 --============================================================
--- Vanilla's own count of wins per deck per stake, used as the baseline so runs from before
--- this mod was installed still count. wins_by_key is preferred over wins: the latter is
--- indexed by stake POSITION, which moves whenever a stake mod is added or removed.
 local function vanilla_wins(deck_key, stake)
     local p = G.PROFILES and G.SETTINGS and G.PROFILES[G.SETTINGS.profile]
     local du = p and p.deck_usage and p.deck_usage[deck_key]
@@ -118,13 +90,6 @@ local function vanilla_wins(deck_key, stake)
     return 0
 end
 
--- How many times this row has cleared this stake. `sleeve` narrows a deck row to one slice
--- of the cube; without it the deck row means "with any sleeve".
---
--- Vanilla keeps counting its own deck_usage whether this mod is loaded or not, so its number
--- is a superset of ours: every win we recorded is in there too. Taking the larger of the two
--- therefore restores pre-install history without counting anything twice - adding them would
--- double every win since install.
 local function win_count(store, axis, row_key, stake, sleeve, use_vanilla)
     local group, key
     if axis == 'sleeves' then
@@ -135,9 +100,6 @@ local function win_count(store, axis, row_key, stake, sleeve, use_vanilla)
         group, key = 'deck_stakes', MSP.matrix_key(row_key, stake.key)
     end
     local ours = MSP.tally_get(store, group, key, 'wins')
-
-    -- The baseline only answers the plain deck-versus-stake question. Vanilla keeps no
-    -- record of which sleeve was worn, so a slice cannot borrow from it.
     if use_vanilla and axis == 'decks' and not sleeve then
         return math.max(ours, vanilla_wins(row_key, stake))
     end
@@ -152,14 +114,6 @@ local function chip(colour, filled, w)
                                      colour = filled and colour or G.C.UI.TRANSPARENT_LIGHT }, nodes = {} }
 end
 
--- A grid cell carrying its win count. Vanilla's own New Game screen already answers
--- "cleared or not", so the number is the point of this table - a deck beaten once on Gold
--- reads differently from one beaten thirty times.
---
--- Zero stays an empty outline rather than a "0": at a glance the lit cells still have to
--- read as a completion map, and a grid of zeroes buries that.
--- Stake colours run from near-white to near-black, so the count picks its own contrast
--- rather than assuming a light chip.
 local function ink_for(colour)
     local r, g, b = MSP.num(colour[1], 1), MSP.num(colour[2], 1), MSP.num(colour[3], 1)
     return (0.299 * r + 0.587 * g + 0.114 * b) < 0.55 and G.C.WHITE or G.C.BLACK
@@ -201,8 +155,6 @@ G.FUNCS.mstat_set_axis = function(e)
     MSP.reopen_career()
 end
 
--- The sleeve filter cycles rather than listing: the roster is open-ended, and a button per
--- sleeve would push the grid off the screen as soon as a sleeve pack is installed.
 G.FUNCS.mstat_cycle_sleeve = function()
     local sleeves = sleeve_list(MSP.current_store and MSP.current_store())
     if #sleeves == 0 then return end
@@ -243,21 +195,11 @@ function G.UIDEF.mstat_completion()
     local sleeves = sleeve_list(store)
     local axis = MSP.view.axis
     local rows_src = (axis == 'sleeves') and sleeves or deck_list()
-
-    -- Cell size falls out of the column count, so the grid holds its width whatever the
-    -- installed stake ladder looks like. Cells now carry a number, so they need enough room
-    -- for the widest count actually present rather than a fixed square.
     local n = math.max(1, #stakes)
     local cell_w = math.max(0.22, math.min(0.44, (GRID_W + 1.2) / n))
     local pad = math.max(0.02, cell_w * 0.14)
     local text_scale = math.max(0.16, math.min(0.26, cell_w * 0.62))
-
-    -- The vanilla baseline is only meaningful where vanilla itself was counting: it has no
-    -- notion of these buckets, and every win it knows about was an honest one.
     local use_vanilla = (MSP.view.bucket == 'all' or MSP.view.bucket == 'normal')
-
-    -- Header: a filled chip per stake with its name abbreviated underneath, which is what
-    -- makes a 16-stake ladder readable without a legend block.
     local head_cells = {}
     for _, s in ipairs(stakes) do
         head_cells[#head_cells + 1] = { n = G.UIT.C, config = { align = 'cm' }, nodes = {
@@ -286,7 +228,6 @@ function G.UIDEF.mstat_completion()
         end
         wins_total = wins_total + row_wins
 
-        -- Row total: how many wins this deck or sleeve has to its name across the ladder.
         cells[#cells + 1] = { n = G.UIT.C, config = { align = 'cm', minw = cell_w + 0.1 }, nodes = {
             { n = G.UIT.T, config = { text = row_wins > 0 and tostring(row_wins) or '-',
                                       scale = 0.24,

@@ -1,18 +1,8 @@
--- Moar Themes Please - the palette. Every color table the game draws with, found, labelled,
--- grouped, and snapshotted at its Standard value.
---
--- A theme only ever writes INTO the game's own color tables. UI nodes hold `color = G.C.RED`
--- by reference, so an in-place write repaints everything already on screen; replacing the
--- table would strand every node built before the change on the old one.
---
--- One table, one entry. SMODS aliases freely - G.C.STAKES[1] IS G.C.WHITE, and a vanilla
--- rarity's badge color IS G.C.RARITY[1] - so entries are keyed by table identity and the
--- first path to reach a table names it. The curated list runs first, so a vanilla color is
--- always named by its vanilla path.
+-- Moar Themes Please - the palette
 
 MTP.groups = {}
-MTP.entries = {}            -- key -> entry
-MTP.by_table = {}           -- color table -> entry
+MTP.entries = {}
+MTP.by_table = {}
 
 local function group(id, label)
     local g = { id = id, label = label, entries = {} }
@@ -36,37 +26,23 @@ group('suit_hc',   'Suits (High Contrast)')
 group('stake',     'Stakes')
 group('mod',       'Modded')
 
--- Colors vanilla never names. The profile and language buttons mix White and Grey at build
--- time (UI_definitions.lua:6740, 6796), and a mod picks its own button colors, so each gets a
--- table here for the wraps in ui.lua to point those buttons at. Mod Buttons only applies once a
--- theme sets it; Standard leaves every mod's buttons as the mod drew them.
 G.C.MTP = G.C.MTP or {
     MENU_BUTTON = mix_colours(G.C.WHITE, G.C.GREY, 0.2),
     LANG_BUTTON = mix_colours(G.C.WHITE, G.C.GREY, 0.2),
     MOD_BUTTON = HEX('8867A5'),
 }
 
--- Where a discovered path lands when the curated list does not name it.
 local GROUP_OF = {
     UI = 'ui', SET = 'set', SECONDARY_SET = 'secondary', RARITY = 'rarity', BLIND = 'blind',
     HAND_LEVELS = 'hand', SO_1 = 'suit', SO_2 = 'suit_hc',
 }
 
--- Colors the game drives itself every frame or every blind; a theme value would be
--- overwritten before it was ever seen.
---   EDITION / DARK_EDITION   animated (game.lua:2635)
---   DYN_UI, BACKGROUND       eased toward the blind's colors
---   UI_CHIPS / UI_MULT       copies of BLUE / RED, flashed while scoring (game.lua:2105)
---   SUITS                    aliases of SO_1 / SO_2 or a deck skin, rebound on contrast toggle
---   STAKES                   aliases of each stake's color, named by stake key instead
---   CLEAR                    the transparent color; recoloring it fills every empty box
 local SKIP = {
     CLEAR = true, EDITION = true, DARK_EDITION = true, DYN_UI = true, BACKGROUND = true,
     UI_CHIPS = true, UI_MULT = true, UI_CHIPLICK = true, UI_MULTLICK = true,
     SUITS = true, STAKES = true,
 }
 
--- Vanilla's colors, in the order the menu lists them.
 local CURATED = {
     { 'core', 'MULT', 'Mult' },
     { 'core', 'XMULT', 'XMult' },
@@ -162,8 +138,6 @@ local CURATED = {
 --============================================================
 -- Color values
 --============================================================
--- A color is a bare array of three or four numbers. Rejecting anything with a metatable or
--- a named field keeps out SMODS gradients and other objects that merely carry [1]..[4].
 function MTP.is_color(t)
     if type(t) ~= 'table' or getmetatable(t) then return false end
     if type(t[1]) ~= 'number' or type(t[2]) ~= 'number' or type(t[3]) ~= 'number' then return false end
@@ -178,7 +152,6 @@ local function byte(v)
     return math.max(0, math.min(255, math.floor((v or 1) * 255 + 0.5)))
 end
 
--- RRGGBB, or RRGGBBAA when the color is not opaque.
 function MTP.to_hex(c)
     local s = string.format('%02X%02X%02X', byte(c[1]), byte(c[2]), byte(c[3]))
     local a = byte(c[4] == nil and 1 or c[4])
@@ -186,7 +159,6 @@ function MTP.to_hex(c)
     return s
 end
 
--- Accepts RGB, RRGGBB or RRGGBBAA with or without a leading #. Nil for anything else.
 function MTP.parse_hex(s)
     if type(s) ~= 'string' then return nil end
     s = s:gsub('^%s+', ''):gsub('%s+$', ''):gsub('^#', '')
@@ -199,7 +171,6 @@ function MTP.parse_hex(s)
              tonumber(s:sub(5, 6), 16) / 255, a / 255 }
 end
 
--- Writes a value into a color table IN PLACE; see the header for why.
 function MTP.write(t, c)
     t[1], t[2], t[3] = c[1], c[2], c[3]
     t[4] = c[4] or 1
@@ -208,9 +179,6 @@ end
 --============================================================
 -- Registry
 --============================================================
--- A numeric segment is tried as a number first. Amulet answers any missing HAND_LEVELS key
--- with the Level 7+ color (talisman/break_inf/sanitizer.lua), so the string '1' is never nil
--- there and every level would resolve to Level 7.
 local function resolve(path)
     local node = G.C
     for seg in path:gmatch('[^%.]+') do
@@ -223,16 +191,11 @@ local function resolve(path)
     return node
 end
 
--- Readable label for a key no curated row names: 'cry_epic' -> 'Cry Epic'.
 local function pretty(seg)
     seg = tostring(seg):gsub('_', ' ')
     return (seg:gsub('(%a)([%w]*)', function(a, b) return a:upper() .. b:lower() end))
 end
 
--- Registers one color table. A table seen before under another path is an alias and is
--- skipped. The Standard value is snapshotted HERE, before any theme touches it, and a key the
--- active theme already overrides is applied immediately - a color found after boot picks
--- the theme up the moment it appears.
 local function register(key, t, gid, label)
     if not MTP.is_color(t) or MTP.by_table[t] or MTP.entries[key] then return end
     local e = { key = key, t = t, group = gid, label = label,
@@ -269,9 +232,6 @@ local function stake_name(key, stake)
     return stake.name or key
 end
 
--- Walks every source of color and registers what it has not seen. Safe to call repeatedly:
--- boot runs it once everything is injected, and the menu runs it again on open in case a mod
--- added colors late.
 function MTP.scan()
     if not (G and G.C) then return end
 
@@ -279,7 +239,6 @@ function MTP.scan()
         register(row[2], resolve(row[2]), row[1], row[3])
     end
 
-    -- Stakes by key, never by ladder index: the index moves when a stake mod is added.
     if G.P_STAKES then
         local keys = sorted_keys(G.P_STAKES)
         table.sort(keys, function(a, b)
@@ -306,8 +265,6 @@ function MTP.scan()
         end
     end
 
-    -- Everything else in G.C, two levels deep: vanilla's leftovers, SMODS rarities and
-    -- consumable types, and whatever other mods hang there.
     for _, k in ipairs(sorted_keys(G.C)) do
         local v = G.C[k]
         if not SKIP[k] and type(v) == 'table' then
@@ -324,7 +281,6 @@ function MTP.scan()
     end
 end
 
--- Groups that have at least one color, in menu order. Theme files always use this full list.
 function MTP.live_groups()
     local out = {}
     for _, g in ipairs(MTP.groups) do
@@ -336,8 +292,6 @@ end
 --============================================================
 -- Basic mode
 --============================================================
--- The menu's default view: the nineteen colors that carry the look of the menus and the
--- table, under plain names. Advanced mode lists every group.
 local BASIC = {
     { 'L_BLACK', 'Menus' },
     { 'BLACK', 'Panels' },
@@ -360,8 +314,6 @@ local BASIC = {
     { 'MTP.MOD_BUTTON', 'Mod Buttons' },
 }
 
--- In basic mode a color carries the ones vanilla keeps identical to it, so one swatch
--- recolors what reads as one thing: Mult boxes with Red, the Big Blind felt with the Small.
 MTP.FOLLOWERS = {
     RED = { 'MULT', 'XMULT' },
     BLUE = { 'CHIPS' },
@@ -371,7 +323,6 @@ MTP.FOLLOWERS = {
 
 local basic_group = { id = 'basic', label = 'Basic', entries = {}, labels = {} }
 
--- The groups the menu shows: every group in advanced mode, else the one Basic group.
 function MTP.menu_groups(advanced)
     if advanced then return MTP.live_groups() end
     basic_group.entries = {}
@@ -388,37 +339,27 @@ end
 --============================================================
 -- Applying a theme
 --============================================================
--- The derived colors the palette skips, re-derived from what they copy.
 local function refresh_derived()
     local C = G.C
     if C.UI_CHIPS and C.BLUE then MTP.write(C.UI_CHIPS, C.BLUE) end
     if C.UI_MULT and C.RED then MTP.write(C.UI_MULT, C.RED) end
 end
 
--- The felt is eased toward a blind color at each state change (common_events.lua:354);
--- re-easing it shows a theme on the table without waiting for the next blind. Queues an
--- event, so it runs once per theme change, never per slider frame.
 function MTP.refresh_background()
     if G.STAGE == G.STAGES.RUN and ease_background_colour_blind and G.STATE then
         pcall(ease_background_colour_blind, G.STATE)
     end
 end
 
--- Makes `overrides` (key -> hex) the whole theme: every registered color takes its override,
--- or its Standard value when the theme does not mention it.
 function MTP.apply(overrides, name)
     MTP.current = {}
     overrides = overrides or {}
-    -- The language button shared the profile button's color before it had its own; a theme
-    -- written then still paints both.
     if overrides['MTP.MENU_BUTTON'] and not overrides['MTP.LANG_BUTTON'] then
         overrides['MTP.LANG_BUTTON'] = overrides['MTP.MENU_BUTTON']
     end
     for key, hex in pairs(overrides) do
         local e = MTP.entries[key]
         local c = MTP.parse_hex(hex)
-        -- Keys this session has not registered are kept: they belong to a mod that is not
-        -- loaded right now, and dropping them would strip them from the theme on next save.
         if c and (not e or MTP.to_hex(c) ~= e.default_hex) then
             MTP.current[key] = MTP.to_hex(c)
         end
@@ -439,11 +380,7 @@ local function set_one(e, c)
     MTP.current[e.key] = (hex ~= e.default_hex) and hex or nil
 end
 
--- Sets one color live and records it against the theme. With `cascade` its followers take
--- the same value, or their own Standard value when it is being reset.
 function MTP.set(e, c, cascade, reset)
-    -- A built-in theme stops being itself the moment a color changes; renaming it keeps the
-    -- boot from re-reading the shipped version over the player's edit.
     if MTP.current_name == 'Standard' then
         MTP.current_name = 'Custom'
     elseif MTP.stock and MTP.stock(MTP.current_name) then
@@ -460,7 +397,6 @@ function MTP.set(e, c, cascade, reset)
     MTP.dirty = true
 end
 
--- Count of colors the theme changes, for the menu header.
 function MTP.changed_count()
     local n = 0
     for _ in pairs(MTP.current or {}) do n = n + 1 end

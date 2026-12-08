@@ -56,7 +56,7 @@ end
 local function vanilla_consumables_only()
     G.GAME.modifiers.mvp_vanilla_consumables_only = true
     ban_modded_objects(G.P_CENTERS, function(object)
-        return object.set ~= 'Joker' and object.set ~= 'Back'   -- never ban the deck in play
+        return object.set ~= 'Joker' and object.set ~= 'Back'
     end)
     ban_modded_objects(G.P_TAGS)
     ban_modded_objects(G.P_BLINDS)
@@ -73,7 +73,6 @@ end
 -- PRISMATIC DECK - Every vanilla deck's upside.
 --============================================================
 
--- The fifteen vanilla decks, by the key their CardSleeves sleeve shares.
 local VANILLA_KINDS = {
     'red', 'blue', 'yellow', 'green', 'black', 'magic', 'nebula', 'ghost',
     'abandoned', 'checkered', 'zodiac', 'painted', 'anaglyph', 'plasma', 'erratic',
@@ -109,34 +108,33 @@ SMODS.Back{
     apply = function(self)
         local sp = G.GAME.starting_params
 
-        sp.hands       = sp.hands + 1          -- Blue
-        sp.discards    = sp.discards + 1       -- Red
-        sp.joker_slots = sp.joker_slots + 1    -- Black
-        sp.hand_size   = sp.hand_size + 2      -- Painted
-        sp.dollars     = (MVP.plain(sp.dollars) or 4) + 10  -- Yellow
+        sp.hands       = sp.hands + 1
+        sp.discards    = sp.discards + 1
+        sp.joker_slots = sp.joker_slots + 1
+        sp.hand_size   = sp.hand_size + 2
+        sp.dollars     = (MVP.plain(sp.dollars) or 4) + 10
         if to_big then sp.dollars = to_big(sp.dollars) end
 
-        G.GAME.modifiers.money_per_hand    = (G.GAME.modifiers.money_per_hand or 1) + 1  -- Green
-        G.GAME.modifiers.money_per_discard = (G.GAME.modifiers.money_per_discard or 0) + 1 -- Green
+        G.GAME.modifiers.money_per_hand    = (G.GAME.modifiers.money_per_hand or 1) + 1
+        G.GAME.modifiers.money_per_discard = (G.GAME.modifiers.money_per_discard or 0) + 1
 
-        G.GAME.spectral_rate = math.max(G.GAME.spectral_rate or 0, 2)  -- Ghost
-        sp.erratic_suits_and_ranks = true                              -- Erratic
+        G.GAME.spectral_rate = math.max(G.GAME.spectral_rate or 0, 2)
+        sp.erratic_suits_and_ranks = true
 
         -- Magic, Nebula, and Zodiac
         grant_vouchers({ 'v_crystal_ball', 'v_telescope', 'v_tarot_merchant',
                          'v_planet_merchant', 'v_overstock_norm' }, true)
-
         G.GAME.mvp_no_stickers = true
-        G.GAME.seeded = true   -- workaround to prevent achievement cheese
+        G.GAME.seeded = true
 
-        starting_consumables({ 'c_fool', 'c_fool', 'c_hex' })   -- Magic, Ghost
+        starting_consumables({ 'c_fool', 'c_fool', 'c_hex' })
     end,
     calculate = function(self, back, context)
         if context.final_scoring_step then
-            return { balance = true }   -- Plasma
+            return { balance = true }
         end
         if context.round_eval and G.GAME.last_blind and G.GAME.last_blind.boss then
-            G.E_MANAGER:add_event(Event({ func = function()   -- Anaglyph
+            G.E_MANAGER:add_event(Event({ func = function()
                 add_tag(Tag('tag_double'))
                 play_sound('generic1', 0.9 + math.random() * 0.1, 0.8)
                 return true
@@ -145,7 +143,7 @@ SMODS.Back{
     end,
 }
 
-if SMODS.Sticker and SMODS.Sticker.should_apply then -- workaround for sticker cheese
+if SMODS.Sticker and SMODS.Sticker.should_apply then
     local ref = SMODS.Sticker.should_apply
     function SMODS.Sticker:should_apply(card, center, area, rate)
         if G.GAME and G.GAME.mvp_no_stickers then return false end
@@ -189,17 +187,17 @@ SMODS.Atlas{
 local function prismatic_perks(double)
     local n = double and 2 or 1
     local sp = G.GAME.starting_params
-    sp.hands       = sp.hands + 1 * n 			-- Blue
-    sp.discards    = sp.discards + 1 * n 		-- Red
-    sp.joker_slots = sp.joker_slots + 1 * n 	-- Black
-    sp.hand_size   = sp.hand_size + 2 * n 		-- Painted
-    sp.dollars     = (MVP.plain(sp.dollars) or 4) + 10 * n 		-- Yellow
+    sp.hands       = sp.hands + 1 * n
+    sp.discards    = sp.discards + 1 * n
+    sp.joker_slots = sp.joker_slots + 1 * n
+    sp.hand_size   = sp.hand_size + 2 * n
+    sp.dollars     = (MVP.plain(sp.dollars) or 4) + 10 * n
     if to_big then sp.dollars = to_big(sp.dollars) end
 
-    G.GAME.modifiers.money_per_hand    = (G.GAME.modifiers.money_per_hand or 1) + 1 * n		-- Green
-    G.GAME.modifiers.money_per_discard = (G.GAME.modifiers.money_per_discard or 0) + 1 * n	-- Green
-    G.GAME.spectral_rate = math.max(G.GAME.spectral_rate or 0, 2 * n)	-- Ghost
-    sp.erratic_suits_and_ranks = true	-- Erratic
+    G.GAME.modifiers.money_per_hand    = (G.GAME.modifiers.money_per_hand or 1) + 1 * n
+    G.GAME.modifiers.money_per_discard = (G.GAME.modifiers.money_per_discard or 0) + 1 * n
+    G.GAME.spectral_rate = math.max(G.GAME.spectral_rate or 0, 2 * n)
+    sp.erratic_suits_and_ranks = true
 end
 
 CardSleeves.Sleeve{
@@ -231,7 +229,6 @@ CardSleeves.Sleeve{
 
     apply = function(self, sleeve)
         CardSleeves.Sleeve.apply(self)
-
         self.config = MVP.on_deck('b_mvp_prismatic')
             and { prismatic_double = true } or { prismatic = true }
 
@@ -249,17 +246,15 @@ CardSleeves.Sleeve{
 
 		-- Magic, Nebula, and Zodiac
         grant_vouchers({ 'v_observatory', 'v_grabber', 'v_wasteful', 'v_paint_brush' })
-
         sp.consumable_slots = sp.consumable_slots + 2
-        G.E_MANAGER:add_event(Event({ func = function()		-- Anaglyph
+        G.E_MANAGER:add_event(Event({ func = function()
             add_tag(Tag('tag_double')); add_tag(Tag('tag_charm')); return true
         end }))
-
         sp.erratic_suits_and_ranks = false
         G.E_MANAGER:add_event(Event({ func = function()
             if not G.playing_cards then return true end
             for _, c in ipairs(G.playing_cards) do
-                if pseudorandom('mvp_prism_suit') < 0.75 then	-- Checkered
+                if pseudorandom('mvp_prism_suit') < 0.75 then
                     SMODS.change_base(c, 'Spades')
                 end
             end
@@ -307,8 +302,6 @@ CardSleeves.Sleeve{
 --============================================================
 -- PRISMATIC SLEEVE UNLOCK (requires CardSleeves)
 --============================================================
--- CardSleeves checks sleeve unlocks only at launch, and the game's unlock record doesn't keep
--- sleeves, so the condition is re-checked live and on each profile switch.
 local ref = check_for_unlock
 function check_for_unlock(args)
     local ret = ref(args)
@@ -330,8 +323,6 @@ end
 --============================================================
 -- HOLD R KEEPS THE SLEEVE (requires CardSleeves)
 --============================================================
--- Holding R restarts with no sleeve in the run args, so CardSleeves falls back to
--- G.viewed_sleeve, which the New Run screen never sets. Only holding R sets G.forced_stake.
 local ref = G.FUNCS.start_setup_run
 G.FUNCS.start_setup_run = function(e)
     if G.forced_stake and G.STAGE == G.STAGES.RUN and G.GAME and G.GAME.selected_sleeve then

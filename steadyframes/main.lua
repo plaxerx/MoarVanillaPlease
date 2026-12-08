@@ -1,32 +1,13 @@
--- Steady Frames: keeps Lua's garbage collector ahead of the game, so the frame rate holds
--- over a long session instead of sliding until a trip to the main menu resets it.
---
--- WHY THE GAME SLOWS DOWN
--- Game:update calls nuGC(nil, nil, true) every frame (game.lua:2584). nuGC
--- (misc_functions.lua:705) steps the collector for a FIXED 0.3 ms, stops automatic
--- collection for the rest of the frame, and does a full collect whenever the heap passes
--- 300 MB. When the game, and mods such as Amulet's big numbers, make garbage faster than
--- 0.3 ms a frame clears, the heap creeps up all run. Every step then walks a bigger heap,
--- and once the live data sits near 300 MB the safety net fires full collects over and over,
--- each a visible stall.
---
--- WHAT THIS CHANGES
---   1. The step budget scales with how far the heap has grown past what was live after the
---      last full collect: vanilla's 0.3 ms when there is little garbage, up to MAX_BUDGET.
---   2. A full collect runs at moments where a short pause can't be felt - arriving at the
---      shop or the Blind select - once the heap has grown QUIET_GROWTH past that baseline.
---   3. The safety-net ceiling follows the live data instead of sitting at a flat 300 MB, so a
---      big modded run can't land in a full collect every frame.
--- nuGC itself still runs; only its arguments change.
+-- Steady Frames
 
 SteadyFrames = SteadyFrames or {}
 
-local VANILLA_BUDGET = 3e-4     -- seconds per frame, nuGC's own default
-local MAX_BUDGET     = 2e-3     -- the most a frame ever spends collecting
-local SCALE          = 4        -- budget multiplier per baseline's worth of garbage
-local QUIET_GROWTH   = 48       -- MB of growth before a quiet-moment full collect
-local CEILING_FLOOR  = 300      -- MB, vanilla's ceiling
-local CEILING_ROOM   = 256      -- MB of headroom over the live data
+local VANILLA_BUDGET = 3e-4
+local MAX_BUDGET     = 2e-3
+local SCALE          = 4
+local QUIET_GROWTH   = 48
+local CEILING_FLOOR  = 300
+local CEILING_ROOM   = 256
 
 local stats = { budget = VANILLA_BUDGET, full = 0, last_ms = 0, baseline = nil }
 SteadyFrames.stats = stats
@@ -39,7 +20,7 @@ local function full_collect()
     stats.last_ms = (love.timer.getTime() - t0) * 1000
     stats.full = stats.full + 1
     stats.baseline = mem_mb()
-    collectgarbage('stop')      -- nuGC's contract: no automatic collection between frames
+    collectgarbage('stop')
 end
 
 local sf_nuGC = nuGC
@@ -54,7 +35,6 @@ function nuGC(time_budget, memory_ceiling, disable_otherwise)
     return sf_nuGC(stats.budget, ceiling, disable_otherwise)
 end
 
--- Arriving at the shop or the Blind select: the screen is moving anyway.
 local STATES = (G and G.STATES) or {}
 local QUIET = { [STATES.SHOP or 5] = true, [STATES.BLIND_SELECT or 7] = true }
 local last_state
@@ -70,7 +50,6 @@ function Game:update(dt)
     end
 end
 
--- Leaving a run frees a whole run's worth of objects; start the next one from a clean heap.
 local sf_delete_run = Game.delete_run
 function Game:delete_run(...)
     local r = sf_delete_run(self, ...)
